@@ -47,6 +47,15 @@ Shark-Tank-Arena/
 ## Project documentation
 
 - [Architecture](ARCHITECTURE.md) — runtime components, domain flows, and data boundaries.
+- [API reference](docs/API_REFERENCE.md) — endpoint contracts, validation rules, and error codes.
+- [Data models](docs/DATA_MODELS.md) — Mongoose schemas, field constraints, and database indexes.
+- [Security model](docs/SECURITY_MODEL.md) — auth lifecycle, upload hardening, prompt fences, and serializers.
+- [Domain & math](docs/DOMAIN_AND_MATH.md) — `dealMath.ts` formulas, profile completeness, and pitch/offer rules.
+- [UI & design tokens](docs/UI_AND_DESIGN_TOKENS.md) — client organization, theme palette, and 360 px guidelines.
+- [Investor personas & prompts](docs/INVESTOR_PERSONAS_AND_PROMPTS.md) — persona profiles, round angles, and prompt rules.
+- [Testing guide](docs/TESTING_GUIDE.md) — isolated server/client test setup, fakes, and pure unit test suites.
+- [Developer guide](docs/DEVELOPER_GUIDE.md) — environment setup, scripts, role CLI, and troubleshooting.
+- [Changelog](CHANGELOG.md) — milestone history across Phases 1–5.
 - [Contributing](CONTRIBUTING.md) — implementation guidelines and validation steps.
 - [Design system](DESIGN.md) — UI tokens, components, and accessibility requirements.
 - [Product and API specification](SPEC.md) — roles, workflows, and endpoint contracts.
@@ -272,7 +281,7 @@ All variables live in a single `.env` at the project root (git-ignored). See `.e
 | `JWT_SECRET`        | **yes**  | ≥ 32-character random secret for signing login tokens                 |
 | `JWT_EXPIRES_IN`    | no       | Session lifetime, e.g. `12h`, `7d` (default `7d`, max `30d`)          |
 | `GEMINI_API_KEY`    | no       | Google Gemini key, **server only**. Empty means AI extraction is off. |
-| `GEMINI_MODEL`      | no       | Gemini model id (default `gemini-3.5-flash-lite`)                          |
+| `GEMINI_MODEL`      | no       | Gemini model id (default `gemini-3.5-flash-lite`)                     |
 | `GEMINI_TIMEOUT_MS` | no       | Per-call timeout in ms (5000–180000, default 60000)                   |
 
 ## API
