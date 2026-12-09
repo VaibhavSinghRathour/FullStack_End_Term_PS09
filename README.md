@@ -44,6 +44,15 @@ Shark-Tank-Arena/
 └── package.json               npm workspace root
 ```
 
+## Project documentation
+
+- [Architecture](ARCHITECTURE.md) — runtime components, domain flows, and data boundaries.
+- [Contributing](CONTRIBUTING.md) — implementation guidelines and validation steps.
+- [Design system](DESIGN.md) — UI tokens, components, and accessibility requirements.
+- [Product and API specification](SPEC.md) — roles, workflows, and endpoint contracts.
+- [Development rules](rules.md) — security and engineering constraints.
+- [Prompt log](PROMPTS.md) — development and runtime AI prompts.
+
 ## Requirements
 
 - Node.js **20.12+** (developed on Node 24)
