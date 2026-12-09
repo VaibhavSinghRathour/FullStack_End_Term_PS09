@@ -3,11 +3,10 @@
 An AI-powered startup investment simulation. Founders pitch their startup to five **original fictional**
 investors, who question them one at a time across three rounds and then make, negotiate or withdraw offers.
 
-> **Status: Phase 5: investment and negotiation (MVP).** Founders create a startup by hand or from a PDF deck,
-> then pitch it in the **pitch room**. Five fictional AI investors (Gemini) take turns asking up to 10
-> questions over three rounds, and privately evaluate every answer. After the pitch each investor decides
-> whether to make an offer (equity, debt, royalty or mixed). The founder can accept, reject or counter, and
-> one accepted deal closes the negotiation.
+> **Status: MVP complete (Phases 1–6).** The founder journey works end to end: register or log in →
+> dashboard → create a startup (form or PDF deck) → pitch to five AI investors over three rounds → view their
+> offers → accept, reject or counter → final deal or no-deal summary. Not yet tested against real Gemini or
+> Atlas, and not deployed.
 
 ## Project structure
 
