@@ -38,6 +38,19 @@ interface RawMeta {
   evidence: string | null;
 }
 
+/**
+ * Verifies a raw AI extraction draft against the actual PDF deck text and page count.
+ *
+ * - Unverified `explicit` text fields are downgraded to `inferred` with `low` confidence.
+ * - `marketSize` and money fields are kept only when `explicit` and verified in the deck text.
+ * - Non-INR currencies and mismatched periods (monthly revenue, annual expenses) are dropped with warnings.
+ * - Rupee conversion is delegated exclusively to {@link toRupees}.
+ *
+ * @param raw - Schema-validated raw extraction returned by Gemini.
+ * @param deckText - Concatenated plain text extracted from the PDF.
+ * @param pageCount - Total pages in the PDF document.
+ * @returns Verified {@link ExtractionDraft} and founder-facing warning messages.
+ */
 export function verifyExtraction(
   raw: RawExtraction,
   deckText: string,

@@ -20,7 +20,13 @@ export interface ApiErrorInfo {
   fieldErrors: Record<string, string>;
 }
 
-/** Turns any thrown value into a user-safe error description. */
+/**
+ * Normalizes any thrown value (Axios API error envelope, network failure, HTTP status, or
+ * unexpected exception) into a user-safe {@link ApiErrorInfo} object.
+ *
+ * @param err - Caught error from an API client call.
+ * @returns Structured error details including optional `fieldErrors` map.
+ */
 export function toApiError(err: unknown): ApiErrorInfo {
   if (isAxiosError(err)) {
     const parsed = errorEnvelope.safeParse(err.response?.data);

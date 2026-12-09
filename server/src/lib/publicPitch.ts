@@ -8,8 +8,14 @@ import {
 } from '../pitch/pitchRules.js';
 
 /**
- * The ONLY way pitch sessions reach the founder (rules.md #3). Explicit whitelist: evaluations,
- * investor interest, the profile snapshot sent to the AI, and AI usage are never included.
+ * The ONLY way pitch sessions reach the founder (`rules.md` #3).
+ *
+ * Explicit whitelist: private answer evaluations, per-investor interest scores,
+ * the frozen profile text snapshot sent to AI prompts, and token usage counters
+ * are intentionally omitted.
+ *
+ * @param session - Hydrated {@link PitchSessionDocument} owned by the founder.
+ * @returns Public-safe pitch session payload for HTTP responses.
  */
 export function toPitchSessionResponse(session: PitchSessionDocument) {
   const turns = session.turns;
@@ -60,6 +66,12 @@ export function toPitchSessionResponse(session: PitchSessionDocument) {
   };
 }
 
+/**
+ * Compact public summary of a pitch session for listing endpoints (`GET /api/pitch-sessions`).
+ *
+ * @param session - Hydrated {@link PitchSessionDocument} owned by the founder.
+ * @returns Summary metadata without turns or private evaluation state.
+ */
 export function toPitchSessionSummary(session: PitchSessionDocument) {
   return {
     id: session.id,

@@ -9,7 +9,14 @@ import {
   royaltyCapRupees,
 } from '../services/dealMath.js';
 
-/** Every figure the founder sees comes from dealMath (rules.md #2). Nothing here is computed in the browser. */
+/**
+ * Computes all founder-facing derived figures for offer or counteroffer terms using
+ * {@link dealMath} exclusively (`rules.md` #2).
+ *
+ * @param terms - Validated offer terms stored on the server.
+ * @param annualRevenueRupees - Startup's annual revenue snapshot for royalty estimates, or `null`.
+ * @returns Terms paired with server-computed `derived` metrics.
+ */
 export function describeTerms(terms: TermsFields, annualRevenueRupees: number | null) {
   const { equityBp, equityAmountRupees, debtAmountRupees, interestBp, termMonths, royaltyBp, amountRupees } =
     terms;
@@ -70,6 +77,15 @@ export function toOfferResponse(offer: OfferDocument) {
 
 export type OfferResponse = ReturnType<typeof toOfferResponse>;
 
+/**
+ * Builds the aggregate negotiation response returned by offer endpoints, deriving overall
+ * status (`DEAL`, `PITCH_NOT_FINISHED`, `NOT_STARTED`, `NEGOTIATING`, or `NO_DEAL`).
+ *
+ * @param offers - Offers belonging to a single pitch session.
+ * @param dealOfferId - Accepted offer id on the pitch session, or `null`.
+ * @param sessionCompleted - Whether the pitch session has status `COMPLETED`.
+ * @returns Public-safe negotiation summary and offer list.
+ */
 export function toNegotiationResponse(
   offers: OfferDocument[],
   dealOfferId: string | null,

@@ -21,6 +21,12 @@ interface PublicUserSource {
   updatedAt: Date;
 }
 
+/**
+ * Serializes a user record into the public-safe {@link PublicUser} shape.
+ *
+ * @param user - Source user document or projection.
+ * @returns Whitelisted user object safe for API responses.
+ */
 export function toPublicUser(user: PublicUserSource): PublicUser {
   return {
     id: user.id,

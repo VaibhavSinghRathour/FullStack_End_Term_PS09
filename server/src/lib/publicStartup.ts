@@ -15,6 +15,16 @@ function pick<K extends keyof StartupFields>(
   return out;
 }
 
+/**
+ * Serializes a {@link StartupDocument} for its owning founder.
+ *
+ * Uses an explicit field whitelist and derives `impliedEquityBasisPoints` strictly via
+ * {@link impliedEquityBasisPoints} (`dealMath.ts`). Host/admin views, if added later, must use
+ * a separate serializer.
+ *
+ * @param startup - Hydrated startup document owned by the requesting founder.
+ * @returns Public-safe startup representation with ISO-8601 timestamps.
+ */
 export function toStartupResponse(startup: StartupDocument) {
   return {
     id: startup.id,
