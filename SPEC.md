@@ -1,6 +1,7 @@
 # Shark Tank Arena — Product & Technical Specification
 
-Status: **Phase 1 (foundation) implemented.** Sections marked _(planned)_ describe later phases.
+Status: **Phase 2 (database & authentication) implemented.** Sections marked with a later phase describe
+planned work.
 
 ## 1. Product summary
 
@@ -18,6 +19,26 @@ ends with a deal outcome and summary.
 
 No audience, spectator or voting features exist.
 
+### 2.1 Accounts and access (Phase 2 ✅)
+
+- **User model** (`server/src/models/User.ts`): `fullName` (2–80), `email` (unique, trimmed, lowercase),
+  `passwordHash` (bcrypt, never selected by default), `role` (`FOUNDER` | `HOST` | `ADMIN`, default
+  `FOUNDER`), `status` (`ACTIVE` | `SUSPENDED`), `tokenVersion`, `createdAt`, `updatedAt`.
+  Indexes: unique `{ email: 1 }`, `{ role: 1, createdAt: -1 }`.
+- **Registration is FOUNDER-only.** Any `role` field in the request is rejected with 403; unknown fields
+  are rejected with 400. There is no admin-registration endpoint.
+- **Admins/hosts** are created by promoting an existing account with the server-side CLI
+  `npm run user:set-role -- --email <email> --role ADMIN|HOST|FOUNDER` (requires database access).
+- **Sessions**: HS256 JWT (`sub` = user id, `ver` = token version) in an httpOnly, SameSite=Strict cookie
+  (`Secure` in production). Lifetime `JWT_EXPIRES_IN` (default 7d, max 30d).
+- **Authentication middleware** verifies the token and re-loads the user on every request; a mismatched
+  `tokenVersion` (after logout or role change) → 401, `SUSPENDED` → 403.
+- **Authorization**: `requireRole(...roles)` with explicit role lists (no implicit hierarchy).
+- **Logout** atomically increments `tokenVersion`, revoking every session of that user.
+- **Brute-force protection**: register/login limited to 20 requests per 15 minutes per IP.
+- **Database availability**: the API starts without MongoDB, reports `degraded` in `/api/health`, returns
+  503 `DATABASE_UNAVAILABLE` for database routes and retries the connection every 15 s.
+
 ## 3. Investors
 
 | ID        | Name             | Archetype                | Focus                                              |
@@ -34,7 +55,7 @@ weights, private evaluations and strategy are **server-only**.
 ## 4. Founder journey
 
 1. Landing page
-2. Register / log in _(Phase 2)_
+2. Register / log in _(Phase 2 ✅ API; website pages in Phase 6)_
 3. Create a startup _(Phase 3)_
 4. Enter details manually **or** upload a PDF deck (≤ 15 MB) _(Phase 3)_
 5. PDF → text extraction → Gemini structured profile _(Phase 3)_
@@ -94,11 +115,20 @@ Error:
 
 ## 9. API routes
 
-| Method | Path          | Auth | Status     | Description                 |
-| ------ | ------------- | ---- | ---------- | --------------------------- |
-| GET    | `/api/health` | none | ✅ Phase 1 | Liveness + service metadata |
+| Method | Path                 | Auth      | Status     | Description                                        |
+| ------ | -------------------- | --------- | ---------- | -------------------------------------------------- |
+| GET    | `/api/health`        | none      | ✅ Phase 1 | `status` ok/degraded + `database` connection state |
+| POST   | `/api/auth/register` | none      | ✅ Phase 2 | Create FOUNDER account, start session (201)        |
+| POST   | `/api/auth/login`    | none      | ✅ Phase 2 | Start session (200)                                |
+| GET    | `/api/auth/me`       | logged in | ✅ Phase 2 | Current user                                       |
+| POST   | `/api/auth/logout`   | none      | ✅ Phase 2 | Clear cookie, revoke sessions (idempotent)         |
+| GET    | `/api/admin/users`   | ADMIN     | ✅ Phase 2 | Paginated user list                                |
 
-Further routes (auth, startups, sessions, offers) will be added and documented per phase.
+Error codes: `VALIDATION_ERROR` 400 · `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`,
+`TOKEN_EXPIRED` 401 · `FORBIDDEN`, `ROLE_ASSIGNMENT_FORBIDDEN`, `ACCOUNT_SUSPENDED` 403 · `NOT_FOUND` 404 ·
+`EMAIL_TAKEN` 409 · `TOO_MANY_REQUESTS` 429 · `INTERNAL_ERROR` 500 · `DATABASE_UNAVAILABLE` 503.
+
+Further routes (startups, sessions, offers) will be added and documented per phase.
 
 ## 10. Non-functional requirements
 

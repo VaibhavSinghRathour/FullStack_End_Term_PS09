@@ -1,18 +1,20 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { testConfig } from './test/testConfig.js';
 
-const app = createApp({ clientOrigin: 'http://localhost:5173' });
+// No database is connected in this file, so the API runs in "degraded" mode.
+const app = createApp(testConfig());
 
 describe('GET /api/health', () => {
-  it('returns the standard success envelope', async () => {
+  it('returns the standard envelope and reports the database honestly', async () => {
     const res = await request(app).get('/api/health');
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       success: true,
-      message: 'API is healthy',
-      data: { status: 'ok', service: 'shark-tank-arena-api' },
+      message: 'API is running but the database is unavailable',
+      data: { status: 'degraded', service: 'shark-tank-arena-api', database: 'disconnected' },
     });
     const body = res.body as { data: { uptimeSeconds: unknown; timestamp: string } };
     expect(Number.isInteger(body.data.uptimeSeconds)).toBe(true);

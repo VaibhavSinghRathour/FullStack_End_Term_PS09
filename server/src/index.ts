@@ -1,7 +1,20 @@
 import { createApp } from './app.js';
-import { env } from './config/env.js';
+import { buildAppConfig } from './config/appConfig.js';
+import { loadEnv, type Env } from './config/env.js';
+import { connectDatabase, disconnectDatabase, registerConnectionLogging } from './db/connection.js';
 
-const app = createApp({ clientOrigin: env.CLIENT_ORIGIN });
+const RETRY_DELAY_MS = 15_000;
+
+let env: Env;
+try {
+  env = loadEnv();
+} catch (err) {
+  console.error(`[server] ${err instanceof Error ? err.message : 'Invalid configuration'}`);
+  process.exit(1);
+}
+
+const app = createApp(buildAppConfig(env));
+let shuttingDown = false;
 
 const server = app.listen(env.PORT, () => {
   console.info(
@@ -9,9 +22,36 @@ const server = app.listen(env.PORT, () => {
   );
 });
 
+/**
+ * The HTTP server starts even if MongoDB is unreachable: /api/health reports `database: "disconnected"`
+ * and database routes return 503 until a retry succeeds. Nothing pretends to be connected.
+ */
+async function connectWithRetry(): Promise<void> {
+  for (let attempt = 1; !shuttingDown; attempt++) {
+    try {
+      await connectDatabase(env.MONGODB_URI);
+      console.info('[db] Connected to MongoDB');
+      // Only report drops/recoveries once we have actually been connected.
+      registerConnectionLogging();
+      return;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Unknown error';
+      console.error(
+        `[db] Attempt ${String(attempt)} failed: ${reason}. Retrying in ${String(RETRY_DELAY_MS / 1000)}s…`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+}
+
+void connectWithRetry();
+
 function shutdown(signal: string): void {
   console.info(`[server] ${signal} received, shutting down…`);
-  server.close(() => process.exit(0));
+  shuttingDown = true;
+  server.close(() => {
+    void disconnectDatabase().finally(() => process.exit(0));
+  });
 }
 
 process.on('SIGINT', () => {

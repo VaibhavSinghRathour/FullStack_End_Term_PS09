@@ -24,6 +24,7 @@ describe('Landing page', () => {
     mockedFetchHealth.mockResolvedValue({
       status: 'ok',
       service: 'shark-tank-arena-api',
+      database: 'connected',
       uptimeSeconds: 1,
       timestamp: new Date().toISOString(),
     });
@@ -34,6 +35,19 @@ describe('Landing page', () => {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
     expect(await screen.findByText('API online')).toBeInTheDocument();
+  });
+
+  it('shows a degraded state when the API is up but the database is down', async () => {
+    mockedFetchHealth.mockResolvedValue({
+      status: 'degraded',
+      service: 'shark-tank-arena-api',
+      database: 'disconnected',
+      uptimeSeconds: 1,
+      timestamp: new Date().toISOString(),
+    });
+    renderAt('/');
+
+    expect(await screen.findByText('API online · database offline')).toBeInTheDocument();
   });
 
   it('shows a loading state, then offline when the API is unreachable', async () => {

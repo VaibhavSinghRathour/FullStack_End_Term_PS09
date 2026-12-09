@@ -20,6 +20,23 @@ intent and safety rules so they can be reviewed without reading code.
 
 Full requirements are captured in `SPEC.md` and `rules.md`.
 
+### 2026-12-09 — Phase 2: Database and authentication
+
+> Start Phase 2 in the existing repository without recreating it. Inspect the project, rules and current
+> backend first; never print or overwrite secrets. Implement: (A) a Mongoose connection module using
+> `MONGODB_URI` that fails gracefully, never pretends to be connected, and reports database status in the
+> health check without exposing credentials; (B) a User model with full name, unique lowercase email,
+> password hash, role FOUNDER/HOST/ADMIN, account status and timestamps; (C) `POST /api/auth/register`,
+> `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` with bcrypt, JWT, Zod validation,
+> no hashes/tokens in responses or logs, correct status codes and duplicate prevention; (D) authentication
+> and role-based authorization middleware — public registration creates FOUNDER accounts only, no public
+> admin registration, and a documented safe way to create the first admin without hardcoded credentials;
+> (E) validated environment configuration and `.env.example` updates; (F) Vitest tests using an isolated
+> test database or mocks; (G) README/SPEC/PROMPTS updates. No Gemini, PDF extraction or pitch engine.
+> Distinguish isolated test results from a live database check.
+
+Design decisions taken in this phase are recorded in `SPEC.md` §2.1 and the README "Security model".
+
 ---
 
 ## Runtime (Gemini) prompts

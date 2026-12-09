@@ -25,6 +25,12 @@ export default tseslint.config(
     },
   },
   {
+    // Mongoose types schema options as classes, so idiomatic `{ type: String, required: true }`
+    // literals trigger this rule as a false positive. Scoped to model files only.
+    files: ['src/models/**/*.ts'],
+    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
+  },
+  {
     files: ['**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },

@@ -7,7 +7,13 @@ describe('fetchHealth', () => {
   });
 
   it('returns data from a valid success envelope', async () => {
-    const data = { status: 'ok', service: 'shark-tank-arena-api', uptimeSeconds: 3, timestamp: 'now' };
+    const data = {
+      status: 'ok',
+      service: 'shark-tank-arena-api',
+      database: 'connected',
+      uptimeSeconds: 3,
+      timestamp: 'now',
+    };
     vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data, message: 'API is healthy' } });
 
     await expect(fetchHealth()).resolves.toEqual(data);

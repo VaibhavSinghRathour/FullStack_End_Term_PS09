@@ -10,8 +10,9 @@ export const api = axios.create({
 const healthResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
-    status: z.literal('ok'),
+    status: z.enum(['ok', 'degraded']),
     service: z.string(),
+    database: z.enum(['connected', 'connecting', 'disconnected']),
     uptimeSeconds: z.number().int().nonnegative(),
     timestamp: z.string(),
   }),

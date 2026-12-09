@@ -1,37 +1,78 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DURATION_PATTERN, parseDurationSeconds } from './duration.js';
 
 /**
- * Loads and validates environment variables.
+ * Environment variables, validated with Zod.
  *
  * The project keeps a single `.env` at the repository root. Values already present in the real
- * environment take precedence over the file.
- *
- * Phase 1 only needs server basics. Database, JWT and Gemini variables become required in
- * later phases — they are intentionally NOT required here so the app can start without credentials.
+ * environment take precedence over the file. Error messages name the variable but NEVER echo its
+ * value, because values may be secrets.
  */
-const rootEnvPath = fileURLToPath(new URL('../../../.env', import.meta.url));
-if (existsSync(rootEnvPath)) {
-  process.loadEnvFile(rootEnvPath);
-}
+
+const MAX_TOKEN_LIFETIME_SECONDS = 30 * 24 * 60 * 60; // 30 days
+
+const required = (name: string) => ({
+  error: (issue: { input: unknown }) =>
+    issue.input === undefined || issue.input === '' ? `${name} is required` : `${name} must be a string`,
+});
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
+
+  MONGODB_URI: z
+    .string(required('MONGODB_URI'))
+    .min(1, 'MONGODB_URI is required')
+    .regex(/^mongodb(\+srv)?:\/\//, 'MONGODB_URI must start with mongodb:// or mongodb+srv://')
+    .refine((uri) => !/<[^>]+>/.test(uri), 'MONGODB_URI still contains a placeholder such as <db_password>'),
+
+  JWT_SECRET: z
+    .string(required('JWT_SECRET'))
+    .min(32, 'JWT_SECRET must be at least 32 characters (use a long random string)'),
+
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(DURATION_PATTERN, 'JWT_EXPIRES_IN must look like 30m, 12h or 7d')
+    .refine(
+      // Only check the maximum once the format is valid (Zod runs refinements even after a regex fails).
+      (value) => !DURATION_PATTERN.test(value) || parseDurationSeconds(value) <= MAX_TOKEN_LIFETIME_SECONDS,
+      'JWT_EXPIRES_IN must be 30 days or less',
+    )
+    .default('7d'),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // Treat empty strings (e.g. `MONGODB_URI=` in .env) as "not set" so defaults and "required" apply.
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+  const result = envSchema.safeParse(cleaned);
   if (!result.success) {
-    // Only report variable names and issues — never echo values (they may be secrets).
-    const problems = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
-    throw new Error(`Invalid environment configuration:\n  ${problems.join('\n  ')}`);
+    const problems = result.error.issues.map((issue) => {
+      const name = issue.path.join('.');
+      return issue.message.startsWith(name) ? issue.message : `${name}: ${issue.message}`;
+    });
+    throw new Error(
+      `Invalid environment configuration:\n  - ${problems.join('\n  - ')}\n` +
+        'Copy .env.example to .env in the project root and fill in the missing values (see README).',
+    );
   }
   return result.data;
 }
 
-export const env: Env = parseEnv(process.env);
+/**
+ * Reads the root `.env` (except under Vitest, so tests can never pick up real credentials)
+ * and returns validated configuration.
+ */
+export function loadEnv(): Env {
+  if (!process.env.VITEST) {
+    const rootEnvPath = fileURLToPath(new URL('../../../.env', import.meta.url));
+    if (existsSync(rootEnvPath)) {
+      process.loadEnvFile(rootEnvPath);
+    }
+  }
+  return parseEnv(process.env);
+}
