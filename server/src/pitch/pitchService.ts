@@ -17,6 +17,8 @@ const conflict = () =>
 
 /** Maps provider failures to safe, user-facing API errors. The session state is left unchanged. */
 export function toAiApiError(err: LlmError): ApiError {
+  // LlmError messages never contain the API key or prompts, so this is safe to log.
+  if (!process.env.VITEST) console.warn(`[ai] ${err.code}: ${err.message}`);
   switch (err.code) {
     case 'AI_NOT_CONFIGURED':
       return new ApiError(503, 'AI_UNAVAILABLE', 'The AI investors are not configured on this server.');

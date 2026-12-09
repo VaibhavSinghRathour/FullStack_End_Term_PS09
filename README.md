@@ -90,7 +90,7 @@ prints which variable is wrong (never its value).
 
 1. Go to https://aistudio.google.com/apikey and choose **Create API key**.
 2. Paste it after `GEMINI_API_KEY=` in `.env`. Never put it in client code, commit it, or share it.
-3. Optional: set `GEMINI_MODEL` (default `gemini-2.5-flash`) and `GEMINI_TIMEOUT_MS` (default 60000).
+3. Optional: set `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `GEMINI_TIMEOUT_MS` (default 60000).
 
 On start the server logs `[ai] Gemini configured (model: …)` or that AI extraction is disabled. The key is
 only used by the server and is never sent to the browser or logged. Every Gemini call uses your API quota:
@@ -263,7 +263,7 @@ All variables live in a single `.env` at the project root (git-ignored). See `.e
 | `JWT_SECRET`        | **yes**  | ≥ 32-character random secret for signing login tokens                 |
 | `JWT_EXPIRES_IN`    | no       | Session lifetime, e.g. `12h`, `7d` (default `7d`, max `30d`)          |
 | `GEMINI_API_KEY`    | no       | Google Gemini key, **server only**. Empty means AI extraction is off. |
-| `GEMINI_MODEL`      | no       | Gemini model id (default `gemini-2.5-flash`)                          |
+| `GEMINI_MODEL`      | no       | Gemini model id (default `gemini-3.5-flash-lite`)                          |
 | `GEMINI_TIMEOUT_MS` | no       | Per-call timeout in ms (5000–180000, default 60000)                   |
 
 ## API

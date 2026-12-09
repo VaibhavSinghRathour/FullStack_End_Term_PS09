@@ -14,7 +14,7 @@ describe('parseEnv', () => {
       PORT: 4000,
       CLIENT_ORIGIN: 'http://localhost:5173',
       JWT_EXPIRES_IN: '7d',
-      GEMINI_MODEL: 'gemini-2.5-flash',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
       GEMINI_TIMEOUT_MS: 60_000,
       ...VALID,
     });

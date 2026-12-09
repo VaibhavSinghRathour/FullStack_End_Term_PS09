@@ -51,8 +51,8 @@ const envSchema = z.object({
     .optional(),
   GEMINI_MODEL: z
     .string()
-    .regex(/^[a-z0-9.-]+$/i, 'GEMINI_MODEL must be a model id such as gemini-2.5-flash')
-    .default('gemini-2.5-flash'),
+    .regex(/^[a-z0-9.-]+$/i, 'GEMINI_MODEL must be a model id such as gemini-3.5-flash-lite')
+    .default('gemini-3.5-flash-lite'),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
 });
 
