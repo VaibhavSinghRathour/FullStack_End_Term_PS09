@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Test output
+coverage/
+
+# Environment / secrets — never commit real values
+.env
+.env.*
+!.env.example
+
+# Uploads (pitch decks may contain confidential data)
+uploads/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

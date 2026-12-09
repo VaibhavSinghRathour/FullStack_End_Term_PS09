@@ -1,0 +1,106 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens — the single source of truth is DESIGN.md section 10.
+ * Tailwind's default colour palette is disabled so only these tokens exist.
+ */
+@theme {
+  --color-*: initial;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Neutrals */
+  --color-navy-950: #070b14;
+  --color-navy-900: #0b1220;
+  --color-navy-800: #111a2e;
+  --color-navy-700: #1a2540;
+  --color-navy-600: #26324f;
+  --color-ink-50: #f5f7fb;
+  --color-ink-300: #a9b3c7;
+  --color-ink-500: #6b7690;
+
+  /* Brand & semantic */
+  --color-gold-400: #f5c451;
+  --color-gold-500: #e0a82e;
+  --color-teal-400: #2dd4bf;
+  --color-coral-400: #f87171;
+  --color-sky-400: #60a5fa;
+
+  /* Investor accents */
+  --color-investor-aanya: #fb923c;
+  --color-investor-marcus: #818cf8;
+  --color-investor-kenji: #c084fc;
+  --color-investor-eleanor: #34d399;
+  --color-investor-camila: #f472b6;
+
+  /* Typography (system stacks — no external font downloads) */
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: ui-sans-serif, system-ui, 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Shape & depth */
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-glow: 0 0 0 1px rgb(245 196 81 / 0.45), 0 0 32px -4px rgb(245 196 81 / 0.35);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-up: fade-up 0.6s var(--ease-out-soft) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply min-h-dvh bg-navy-950 font-sans text-ink-50 antialiased;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold-400;
+  }
+}
+
+@layer components {
+  /* Soft spotlight behind the hero, built only from design tokens. */
+  .bg-arena {
+    background:
+      radial-gradient(
+        60% 50% at 50% 0%,
+        color-mix(in oklab, var(--color-gold-400) 14%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        40% 40% at 85% 20%,
+        color-mix(in oklab, var(--color-investor-marcus) 10%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(to bottom, var(--color-navy-900), var(--color-navy-950));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
