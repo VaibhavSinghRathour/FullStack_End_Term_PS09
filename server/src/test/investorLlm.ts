@@ -46,12 +46,27 @@ interface Options {
   counter?: (investor: string) => { decision: 'ACCEPT' | 'REJECT'; message: string };
 }
 
+// Canned, all different, so a demo pitch doesn't read like the same question on a loop.
+const DEMO_QUESTIONS = [
+  'Who is your first paying customer, and how did you win them?',
+  'What problem do customers feel so strongly that they pay to fix it?',
+  'How do you make money on each order, and what does it cost you to serve it?',
+  'Who are your closest competitors and why would a customer switch to you?',
+  'What are your monthly revenue and expenses today?',
+  'How will you use the funding in the next 12 months?',
+  'What is your biggest risk, and what is your plan if it happens?',
+  'How big is the market, and how did you work that out?',
+  'What makes your product hard for a bigger company to copy?',
+  'Why is the valuation you are asking for fair?',
+];
+
 /**
  * A fake AI that plays the investors for questions, private evaluations, offers and counteroffers.
  * It never calls Gemini.
  */
 export function investorLlm(options: Options = {}) {
   const calls: LlmRequest[] = [];
+  let questionsAsked = 0;
   const client: LlmClient = {
     model: 'fake-model',
     generateJson(request) {
@@ -62,8 +77,8 @@ export function investorLlm(options: Options = {}) {
       let body: unknown;
       if (system.includes('Ask the founder exactly ONE question')) {
         body = {
-          question: `Question number ${String(index)}: how will you win customers?`,
-          topic: 'customers',
+          question: `${DEMO_QUESTIONS[questionsAsked++ % DEMO_QUESTIONS.length] ?? ''} (question ${String(questionsAsked)})`,
+          topic: 'pitch',
         };
       } else if (system.includes('Privately evaluate')) {
         body = {
