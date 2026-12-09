@@ -9,6 +9,7 @@ import { notFound } from './middleware/notFound.js';
 import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
+import { createOfferRouter } from './routes/offers.js';
 import { createPitchDeckRouter } from './routes/pitchDecks.js';
 import { createPitchSessionRouter } from './routes/pitchSessions.js';
 import { createStartupRouter } from './routes/startups.js';
@@ -34,6 +35,7 @@ export function createApp(config: AppConfig, deps: AppDependencies = {}): Expres
   app.use('/api/startups', createStartupRouter(config));
   app.use('/api/pitch-decks', createPitchDeckRouter(config, deps.llm ?? null));
   app.use('/api/pitch-sessions', createPitchSessionRouter(config, deps.llm ?? null));
+  app.use('/api/offers', createOfferRouter(config, deps.llm ?? null));
 
   app.use(notFound);
   app.use(errorHandler);

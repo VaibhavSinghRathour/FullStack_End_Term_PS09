@@ -57,3 +57,85 @@ export function isFundingWithinValuation(
   if (fundingRupees == null || valuationRupees == null) return true;
   return fundingRupees <= valuationRupees;
 }
+
+// ─── Offer terms (Phase 5) ────────────────────────────────────────────────────────────────────────
+// Rates are integer basis points (100 bps = 1%). Every function here is pure integer maths.
+
+/** Integer a×b÷c, rounded half-up. Null when c is 0 or the result is not a safe integer. */
+export function mulDivRound(a: number, b: number, c: number): number | null {
+  if (c === 0) return null;
+  const result = (BigInt(a) * BigInt(b) + BigInt(c) / 2n) / BigInt(c);
+  const n = Number(result);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/** Converts a percentage typed or proposed as a number (e.g. 12.5) to basis points. Null if invalid. */
+export function percentToBasisPoints(percent: number): number | null {
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
+  return Math.round(percent * 100);
+}
+
+/** Post-money valuation implied by `amount` buying `equityBp` of the company. Null if either is missing. */
+export function impliedValuationRupees(amountRupees: number, equityBp: number): number | null {
+  if (!isValidRupees(amountRupees) || !Number.isInteger(equityBp) || equityBp <= 0) return null;
+  return mulDivRound(amountRupees, 10_000, equityBp);
+}
+
+/** Ownership left with the founder and existing holders after the investor's stake. */
+export function remainingEquityBasisPoints(equityBp: number): number {
+  return Math.max(0, 10_000 - equityBp);
+}
+
+/** Simple (non-compounding) interest on a loan: principal × annual rate × months ÷ 12. */
+export function simpleInterestRupees(
+  principalRupees: number,
+  interestBp: number,
+  termMonths: number,
+): number | null {
+  const raw = mulDivRound(principalRupees, interestBp * termMonths, 10_000 * 12);
+  return raw;
+}
+
+export interface DebtRepayment {
+  interestRupees: number;
+  totalRepaymentRupees: number;
+  /** Equal monthly payment, rounded up to the next rupee so the total is always covered. */
+  monthlyInstallmentRupees: number;
+}
+
+export function debtRepayment(
+  principalRupees: number,
+  interestBp: number,
+  termMonths: number,
+): DebtRepayment | null {
+  if (termMonths <= 0) return null;
+  const interest = simpleInterestRupees(principalRupees, interestBp, termMonths);
+  if (interest === null) return null;
+  const total = principalRupees + interest;
+  return {
+    interestRupees: interest,
+    totalRepaymentRupees: total,
+    monthlyInstallmentRupees: Math.ceil(total / termMonths),
+  };
+}
+
+/** Royalty deals stop paying once the investor has received this multiple of the investment (150%). */
+export const ROYALTY_CAP_BASIS_POINTS = 15_000;
+
+export function royaltyCapRupees(amountRupees: number): number | null {
+  return mulDivRound(amountRupees, ROYALTY_CAP_BASIS_POINTS, 10_000);
+}
+
+/** Royalty on one month of revenue, estimated from annual revenue ÷ 12. Display-only estimate. */
+export function estimatedMonthlyRoyaltyRupees(
+  annualRevenueRupees: number | null,
+  royaltyBp: number,
+): number | null {
+  if (!isValidRupees(annualRevenueRupees)) return null;
+  return mulDivRound(annualRevenueRupees, royaltyBp, 10_000 * 12);
+}
+
+/** Whether `part` is at least `percent`% of `whole` (integer maths). */
+export function isAtLeastPercent(part: number, whole: number, percent: number): boolean {
+  return BigInt(part) * 100n >= BigInt(whole) * BigInt(percent);
+}

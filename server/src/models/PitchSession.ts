@@ -33,6 +33,8 @@ export interface PitchSessionFields {
   turns: Types.DocumentArray<PitchTurn>;
   /** PRIVATE running interest per investor, adjusted by the server from clamped AI proposals. */
   investorInterest: Record<InvestorId, number>;
+  /** Set atomically (once) when the founder agrees a deal; guards against conflicting acceptances. */
+  dealOfferId: Types.ObjectId | null;
   /** Optimistic-concurrency counter: every state change requires the version that was read. */
   version: number;
   aiUsage: { calls: number; inputTokens: number; outputTokens: number };
@@ -77,6 +79,7 @@ const pitchSessionSchema = new Schema<PitchSessionFields>(
     endReason: { type: String, enum: [...END_REASONS, null], default: null },
     turns: { type: [turnSchema], default: [] },
     investorInterest: { type: Schema.Types.Mixed, default: zeroInterest },
+    dealOfferId: { type: Schema.Types.ObjectId, default: null },
     version: { type: Number, required: true, default: 0 },
     aiUsage: {
       calls: { type: Number, default: 0 },

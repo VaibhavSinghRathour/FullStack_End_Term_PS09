@@ -69,6 +69,16 @@ Design decisions are recorded in `SPEC.md` §4.1 and the README.
 > round and count, collapsible transcript, loading/error states). Protected endpoints with ownership checks,
 > mocked-Gemini tests, 360 px, brief README update. No Phase 5, no push.
 
+### 2026-12-09 — Phase 5: Investment and negotiation
+
+> Phase 4 is approved. Build a basic working MVP of investment and negotiation. After the pitch each investor
+> independently decides whether to offer (equity, debt, royalty or mixed; amount, terms, short explanation,
+> status). The founder can view, accept, reject or counter; investors accept or reject counters via Gemini and
+> the server validates the result. Joint offers only if simple, otherwise a documented limitation. `dealMath.ts`
+> is the single source of truth, integer rupees, Gemini only proposes terms, prevent invalid and duplicate
+> offers, atomic updates, 409 on conflicts, never expose budgets or evaluations. Offers screen, offer cards,
+> details, accept/reject, counter form, status and final deal summary. Mocked-Gemini tests. No push, no Phase 6.
+
 ---
 
 ## Runtime (Gemini) prompts
@@ -130,3 +140,19 @@ Source: `buildEvaluationPrompts` (same file).
 - **Output**: `{score 1-10, strengths ≤3, concerns ≤3, interestChange -2..2, note ≤300 chars}`, strictly validated.
   It is stored only on the server and never serialized to the browser. The server applies the clamped
   `interestChange` to its private per-investor interest.
+
+### Offer decision (Phase 5)
+
+Source: `server/src/ai/prompts/offerPrompts.ts`.
+
+- **System instruction**: one investor's persona, the security rules, and "Independently decide whether to make
+  an offer". It is told the allowed ranges and that the investor's private notes, budget and the pitch are data.
+- **User message**: the frozen profile, the transcript, and this investor's own private evaluations, each in a
+  random-nonce untrusted block.
+- **Output**: `{decision: OFFER|PASS, explanation, terms?}` (strict Zod). The explanation may not mention budgets.
+  The server validates the terms; on failure it retries once with the problems listed, then records a pass.
+
+### Counteroffer response (Phase 5)
+
+Same file. The investor sees their offer and the founder's counter (server-validated numbers) and answers
+`{decision: ACCEPT|REJECT, message}`. The server, not the model, applies the outcome and the budget limit.

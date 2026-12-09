@@ -223,12 +223,12 @@ function CompletedPanel({ session }: { session: PitchSession }) {
         }
       >
         You answered {session.questionsAnswered} of {session.questionsAsked} questions. The investors have
-        made their private notes — offers and negotiation arrive in the next phase.
+        made their private notes and will now decide whether to make you an offer.
       </Alert>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <ButtonLink to={`/startups/${session.startupId}`}>Back to startup</ButtonLink>
-        <ButtonLink to="/dashboard" variant="secondary">
-          Dashboard
+        <ButtonLink to={`/pitch/${session.id}/offers`}>See investor offers</ButtonLink>
+        <ButtonLink to={`/startups/${session.startupId}`} variant="secondary">
+          Back to startup
         </ButtonLink>
       </div>
     </section>

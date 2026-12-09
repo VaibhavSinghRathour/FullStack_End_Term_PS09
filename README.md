@@ -3,10 +3,11 @@
 An AI-powered startup investment simulation. Founders pitch their startup to five **original fictional**
 investors, who question them one at a time across three rounds and then make, negotiate or withdraw offers.
 
-> **Status: Phase 4: AI investor engine (MVP).** Founders create a startup by hand or from a PDF deck,
+> **Status: Phase 5: investment and negotiation (MVP).** Founders create a startup by hand or from a PDF deck,
 > then pitch it in the **pitch room**. Five fictional AI investors (Gemini) take turns asking up to 10
-> questions over three rounds, and privately evaluate every answer. Offers and negotiation (Phase 5) are
-> not built yet.
+> questions over three rounds, and privately evaluate every answer. After the pitch each investor decides
+> whether to make an offer (equity, debt, royalty or mixed). The founder can accept, reject or counter, and
+> one accepted deal closes the negotiation.
 
 ## Project structure
 
@@ -164,6 +165,26 @@ missing.
 If Gemini is busy, times out, or the quota runs out, the room shows the reason and a **Try again** button.
 Nothing is lost.
 
+### Offers and negotiation
+
+When the pitch is finished, choose **See investor offers**. The page asks each investor to decide
+independently; this takes a few seconds and is only done once per pitch.
+
+1. **Offers:** an investor either passes or offers one of four deal types. Amount, equity %, interest, royalty
+   and term are shown with the figures the **server** calculated (implied valuation, total repayment,
+   monthly installment, royalty cap). Investors who passed are listed separately.
+2. **Your choices:** **Accept** or **Reject** (each asks you to confirm), or send a **counteroffer** (up to
+   2 per offer). A counter keeps the offer's deal type; you change the numbers. The investor answers accept
+   or reject, and you see their reply.
+3. **Deal:** the first accepted offer is the deal. All other open offers close, and a summary is shown.
+   If every offer is rejected or passed, the page says there is no deal.
+
+Rules the server enforces (Gemini only proposes terms): amount between 25% of the ask and the ask; equity
+1–49%; interest 1–36% a year; royalty 1–20%, capped at 150% of the investment; debt term 6–120 months;
+royalty term 12–120 months; in a mixed offer each part is at least 10% of the total. Money is integer rupees
+and rates are stored as basis points. Each investor has a private budget that is never sent to the browser;
+a counter above it is simply rejected.
+
 ### PDF rules
 
 - `.pdf` file with type `application/pdf` that starts with the `%PDF-` signature, **max 15 MB**,
@@ -274,6 +295,11 @@ All responses use one envelope:
 | POST   | `/api/pitch-sessions/:id/next-question` | FOUNDER   | Asks the next investor's question (returns the open question if there is one)             |
 | POST   | `/api/pitch-sessions/:id/answers`       | FOUNDER   | `{ turnId, answer }`. Saves the answer and runs the private evaluation                    |
 | POST   | `/api/pitch-sessions/:id/complete`      | FOUNDER   | Ends the pitch early                                                                      |
+| GET    | `/api/offers?sessionId=`                | FOUNDER   | The negotiation: status, offers (with counters), final deal                               |
+| POST   | `/api/offers/generate`                  | FOUNDER   | `{ sessionId }`. Asks each investor to decide (idempotent; fills only missing investors)  |
+| POST   | `/api/offers/:id/accept`                | FOUNDER   | Accepts the offer and closes the others (409 if not open or a deal exists)                |
+| POST   | `/api/offers/:id/reject`                | FOUNDER   | Rejects the offer                                                                         |
+| POST   | `/api/offers/:id/counter`               | FOUNDER   | `{ amountRupees, equityPercent?, interestRatePercent?, royaltyPercent?, termMonths?, … }` |
 
 Common error codes: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` / `INVALID_CREDENTIALS` / `INVALID_TOKEN` /
 `TOKEN_EXPIRED` (401), `FORBIDDEN` / `ROLE_ASSIGNMENT_FORBIDDEN` / `ACCOUNT_SUSPENDED` (403), `EMAIL_TAKEN`
@@ -314,7 +340,10 @@ cannot be touched. The first run downloads a MongoDB binary (~880 MB) into
 
 Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests never use real API quota.
 
-- **Server (204 tests)**:
+- **Server (242 tests)**:
+  - Offers and negotiation (Phase 5): offer validation and maths, idempotent generation, invalid AI
+    proposals, accept/reject/counter, counter limit and duplicates, concurrent accepts (one winner, the rest
+    409), ownership, and that private budgets never leak.
   - Covered from Phase 2: environment, authentication and authorization.
   - Money maths (`dealMath`).
   - Startup model rules.
@@ -360,7 +389,9 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
     - Single-use claims, including a concurrent race.
     - Upload rate limit.
     - No raw text or prompts in responses.
-- **Client (31 tests)**:
+- **Client (47 tests)**:
+  - Offers page: generating and error/retry, offer cards, confirm-then-accept/reject, counteroffer form
+    validation and server errors, deal and no-deal summaries, counter form helpers.
   - Landing page and API status.
   - Routing and route guards.
   - Login validation.
@@ -381,7 +412,14 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
 
 ## Known limitations
 
-- No offers, negotiation or deals yet (Phase 5). The private evaluations are collected but not used yet.
+- **Joint offers are not implemented.** Each offer is from one investor.
+- Counters keep the offer's deal type and are limited to 2 per offer. Investors only accept or reject a counter;
+  they don't counter back.
+- Investor budgets are fixed per pitch. The offer explanation is free text from Gemini; a simple filter blocks
+  mentions of budgets, nothing more.
+- If the server crashed between claiming the deal and saving it, the pitch could be left without a deal and
+  unable to accept another offer. A normal failure releases the claim.
+- Real Gemini behaviour (including the default model name) and MongoDB Atlas haven't been tested here.
 - Pitch quality depends on Gemini. Questions are checked for format and length, not for how good they are.
 - AI usage is counted in tokens per session. It isn't converted to a cost in paise yet.
 - **Scanned (image-only) decks aren't read.** There's no OCR, so the founder fills in the form manually.

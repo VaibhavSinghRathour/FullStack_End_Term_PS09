@@ -134,15 +134,29 @@ Rules (server-enforced, configurable):
 - `server/src/lib/publicPitch.ts` is the only serializer. It never includes evaluations, interest, the
   snapshot or usage.
 
-## 6. Deals _(Phase 5)_
+## 6. Deals _(Phase 5 ✅)_
 
-Supported structures: equity, debt, royalty, mixed, counteroffers, withdrawal, joint offers.
+Supported structures: equity, debt, royalty, mixed, counteroffers. Joint offers and withdrawal are **not** built (documented limitation).
 
 - All money is **integer rupees**; AI cost tracking is **integer paise**.
 - `server/src/services/dealMath.ts` is the single source of truth for every financial number.
-- Offer and budget state changes are atomic (conditional Mongo updates); conflicting updates return **409**.
+- Offer state changes are atomic (conditional Mongo updates); conflicting updates return **409**.
 
-## 7. AI architecture _(Phase 3–4 ✅, 5 planned)_
+### 6.1 Implementation (Phase 5 ✅)
+
+- After the pitch is COMPLETED, `POST /api/offers/generate` asks each investor (one persona per call) to
+  decide. Gemini returns `OFFER`/`PASS` and proposed terms; the server gates (no answers or average score < 4
+  → pass), validates the terms (`deals/validateTerms.ts` + `dealMath.ts`), and retries once with feedback
+  before turning an invalid proposal into a pass. One offer per investor per pitch (unique index).
+- Rules: amount 25%–100% of the ask and within the investor's private budget; equity 1–49%; interest 1–36%;
+  royalty 1–20%, capped at 150% of the investment; debt term 6–120 months, royalty term 12–120; mixed parts ≥ 10%.
+- Counters: the founder changes the numbers of an open offer (same deal type, max 2). The server validates,
+  auto-rejects anything over the investor's budget without an AI call, otherwise Gemini accepts or rejects.
+- One deal per pitch: `PitchSession.dealOfferId` is claimed atomically, the offer moves OPEN→ACCEPTED with a
+  version check, and the other open offers become CLOSED.
+- Responses (`lib/publicOffer.ts`) never include budgets, private evaluations or usage.
+
+## 7. AI architecture _(Phase 3–5 ✅)_
 
 - Gemini is called **only** from the backend; the key never leaves the server.
 - One persona per call; each investor has its own prompt configuration.
@@ -202,7 +216,12 @@ Phase 4: `SESSION_NOT_FOUND` 404 · `SESSION_CONFLICT`, `SESSION_COMPLETED`, `NO
 `PROFILE_INCOMPLETE` 422 · `AI_RATE_LIMITED`, `TOO_MANY_REQUESTS` 429 (120 AI actions/hour per founder) ·
 `AI_ERROR` 502 · `AI_UNAVAILABLE` 503 · `AI_TIMEOUT` 504.
 
-Further routes (offers, negotiation) will be added in Phase 5.
+Phase 5 routes: `GET /api/offers?sessionId=`, `POST /api/offers/generate`, `POST /api/offers/:id/accept`,
+`POST /api/offers/:id/reject`, `POST /api/offers/:id/counter` (all FOUNDER, ownership-checked; generate and
+counter share the AI rate limit).
+
+Phase 5: `OFFER_NOT_FOUND` 404 · `SESSION_NOT_COMPLETED`, `STARTUP_UNAVAILABLE`, `OFFER_NOT_OPEN`,
+`OFFER_CONFLICT`, `DEAL_ALREADY_CLOSED`, `COUNTER_LIMIT_REACHED`, `DUPLICATE_COUNTER` 409 · AI errors as in Phase 4.
 
 ## 10. Non-functional requirements
 

@@ -11,7 +11,7 @@ export interface TranscriptEntry {
 
 const MAX_ANSWER_IN_PROMPT = 700;
 
-function personaIntro(persona: InvestorPersona): string {
+export function personaIntro(persona: InvestorPersona): string {
   return `You are ${persona.name}, a fictional investor from ${persona.origin} on the show-style simulation
 "Shark Tank Arena". Archetype: ${persona.archetype}.
 Personality: ${persona.personality}
@@ -19,7 +19,7 @@ You care most about: ${persona.priorities}.
 Questioning style: ${persona.questioningStyle}`;
 }
 
-function transcriptText(entries: TranscriptEntry[]): string {
+export function transcriptText(entries: TranscriptEntry[]): string {
   if (entries.length === 0) return '(No questions have been asked yet.)';
   return entries
     .map((e) => {

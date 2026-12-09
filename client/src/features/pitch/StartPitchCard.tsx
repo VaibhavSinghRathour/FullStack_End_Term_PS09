@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { toApiError } from '../../lib/apiError';
@@ -69,10 +69,10 @@ export function StartPitchCard({
         <Button onClick={() => void handleStart()} busy={busy} disabled={!profileComplete && !unfinished}>
           {unfinished ? `Resume pitch (${String(unfinished.questionsAsked)} asked)` : 'Enter the pitch room'}
         </Button>
-        {finished.length > 0 && (
-          <span className="text-xs text-ink-500">
-            {finished.length} finished pitch{finished.length === 1 ? '' : 'es'}
-          </span>
+        {finished[0] && (
+          <Link to={`/pitch/${finished[0].id}/offers`} className="text-sm text-gold-400 hover:underline">
+            View offers from your last pitch
+          </Link>
         )}
       </div>
     </section>

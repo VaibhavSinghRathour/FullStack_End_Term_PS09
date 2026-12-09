@@ -15,6 +15,15 @@ export function formatBasisPoints(bps: number | null | undefined): string {
   return `${String(Math.trunc(bps / 100))}.${String(bps % 100).padStart(2, '0')}%`;
 }
 
+/** Basis points as the text for a percent input (1250 → "12.5"). Pure string work, no financial maths. */
+export function basisPointsToPercentInput(bps: number): string {
+  const whole = String(Math.trunc(bps / 100));
+  const fraction = String(bps % 100)
+    .padStart(2, '0')
+    .replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;

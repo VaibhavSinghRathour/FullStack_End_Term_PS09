@@ -8,6 +8,7 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MessagePage } from './pages/MessagePage';
 import { NewStartupPage } from './pages/NewStartupPage';
+import { OffersPage } from './pages/OffersPage';
 import { PitchRoomPage } from './pages/PitchRoomPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { StartupPage } from './pages/StartupPage';
@@ -26,6 +27,7 @@ export function App() {
         <Route path="/startups/:id" element={founder(<StartupPage />)} />
         <Route path="/startups/:id/edit" element={founder(<EditStartupPage />)} />
         <Route path="/pitch/:sessionId" element={founder(<PitchRoomPage />)} />
+        <Route path="/pitch/:sessionId/offers" element={founder(<OffersPage />)} />
         <Route
           path="*"
           element={

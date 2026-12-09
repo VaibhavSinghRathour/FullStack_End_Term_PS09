@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_RUPEES,
+  debtRepayment,
+  estimatedMonthlyRoyaltyRupees,
   impliedEquityBasisPoints,
+  impliedValuationRupees,
+  isAtLeastPercent,
   isFundingWithinValuation,
   isValidRupees,
+  mulDivRound,
+  percentToBasisPoints,
+  remainingEquityBasisPoints,
+  royaltyCapRupees,
   toRupees,
 } from './dealMath.js';
 
@@ -66,5 +74,56 @@ describe('isFundingWithinValuation', () => {
     expect(isFundingWithinValuation(null, 100)).toBe(true);
     expect(isFundingWithinValuation(100, 100)).toBe(true);
     expect(isFundingWithinValuation(101, 100)).toBe(false);
+  });
+});
+
+describe('offer term maths', () => {
+  it('mulDivRound rounds half up and never uses floating point', () => {
+    expect(mulDivRound(5, 1, 2)).toBe(3);
+    expect(mulDivRound(1, 1, 3)).toBe(0);
+    expect(mulDivRound(MAX_RUPEES, 10_000, 100)).toBe(1_000_000_000_000_000);
+    expect(mulDivRound(1, 1, 0)).toBeNull();
+  });
+
+  it('converts percentages to basis points', () => {
+    expect(percentToBasisPoints(12.5)).toBe(1250);
+    expect(percentToBasisPoints(0.07)).toBe(7);
+    expect(percentToBasisPoints(-1)).toBeNull();
+    expect(percentToBasisPoints(101)).toBeNull();
+    expect(percentToBasisPoints(Number.NaN)).toBeNull();
+  });
+
+  it('derives the implied post-money valuation from the amount and the stake', () => {
+    expect(impliedValuationRupees(5_000_000, 1000)).toBe(50_000_000);
+    expect(impliedValuationRupees(3_000_000, 800)).toBe(37_500_000);
+    expect(impliedValuationRupees(1, 3)).toBe(3333);
+    expect(impliedValuationRupees(5_000_000, 0)).toBeNull();
+    expect(remainingEquityBasisPoints(1000)).toBe(9000);
+  });
+
+  it('computes simple-interest debt repayment in whole rupees', () => {
+    expect(debtRepayment(5_000_000, 1200, 36)).toEqual({
+      interestRupees: 1_800_000,
+      totalRepaymentRupees: 6_800_000,
+      monthlyInstallmentRupees: 188_889,
+    });
+    // Instalments always cover the total (rounded up).
+    const repayment = debtRepayment(1_000_001, 999, 7);
+    expect(repayment).not.toBeNull();
+    expect((repayment?.monthlyInstallmentRupees ?? 0) * 7).toBeGreaterThanOrEqual(
+      repayment?.totalRepaymentRupees ?? 1,
+    );
+    expect(debtRepayment(1000, 500, 0)).toBeNull();
+  });
+
+  it('computes royalty cap and estimate', () => {
+    expect(royaltyCapRupees(4_000_000)).toBe(6_000_000);
+    expect(estimatedMonthlyRoyaltyRupees(12_000_000, 500)).toBe(50_000);
+    expect(estimatedMonthlyRoyaltyRupees(null, 500)).toBeNull();
+  });
+
+  it('isAtLeastPercent uses integer maths', () => {
+    expect(isAtLeastPercent(25, 100, 25)).toBe(true);
+    expect(isAtLeastPercent(24, 100, 25)).toBe(false);
   });
 });
