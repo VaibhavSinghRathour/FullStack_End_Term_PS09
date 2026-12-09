@@ -411,6 +411,10 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
 
 ## Known limitations
 
+- **Verified so far with a local MongoDB and a mocked investor AI** (full journey at 360 px: register, startup
+  form, edit, 10-question pitch, offers, counter, reject, accept, deal summary, logout/login). Real Gemini and
+  Atlas haven't been tried: if Atlas times out, add your IP to the cluster's Network Access list.
+- Logging out lands on the login page, not the home page.
 - **Joint offers are not implemented.** Each offer is from one investor.
 - Counters keep the offer's deal type and are limited to 2 per offer. Investors only accept or reject a counter;
   they don't counter back.
