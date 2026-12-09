@@ -20,6 +20,13 @@ const UNIT_MULTIPLIER: Record<AmountUnit, number> = {
   billion: 1_000_000_000,
 };
 
+/**
+ * Validates that an unknown value is a safe non-negative integer rupee amount
+ * within {@link MAX_RUPEES}.
+ *
+ * @param value - Candidate value to check.
+ * @returns Type predicate narrowing `value` to `number`.
+ */
 export function isValidRupees(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_RUPEES;
 }
@@ -69,13 +76,25 @@ export function mulDivRound(a: number, b: number, c: number): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** Converts a percentage typed or proposed as a number (e.g. 12.5) to basis points. Null if invalid. */
+/**
+ * Converts a percentage typed or proposed as a number (e.g. `12.5`) to integer basis points
+ * (`1250`). Returns `null` when out of `[0, 100]` or non-finite.
+ *
+ * @param percent - Percentage value between 0 and 100.
+ * @returns Integer basis points, or `null` when invalid.
+ */
 export function percentToBasisPoints(percent: number): number | null {
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
   return Math.round(percent * 100);
 }
 
-/** Post-money valuation implied by `amount` buying `equityBp` of the company. Null if either is missing. */
+/**
+ * Post-money valuation implied by `amountRupees` buying `equityBp` of the company.
+ *
+ * @param amountRupees - Equity investment in integer rupees.
+ * @param equityBp - Equity stake in positive integer basis points (`100` = `1%`).
+ * @returns Implied post-money valuation in integer rupees, or `null` when invalid.
+ */
 export function impliedValuationRupees(amountRupees: number, equityBp: number): number | null {
   if (!isValidRupees(amountRupees) || !Number.isInteger(equityBp) || equityBp <= 0) return null;
   return mulDivRound(amountRupees, 10_000, equityBp);
@@ -103,6 +122,15 @@ export interface DebtRepayment {
   monthlyInstallmentRupees: number;
 }
 
+/**
+ * Computes debt interest, total repayment, and equal monthly installment (rounded up)
+ * using simple non-compounding annual interest.
+ *
+ * @param principalRupees - Loan principal in integer rupees.
+ * @param interestBp - Annual interest rate in basis points (`100` = `1%`).
+ * @param termMonths - Loan duration in positive months.
+ * @returns Repayment breakdown in integer rupees, or `null` when invalid.
+ */
 export function debtRepayment(
   principalRupees: number,
   interestBp: number,
@@ -122,6 +150,12 @@ export function debtRepayment(
 /** Royalty deals stop paying once the investor has received this multiple of the investment (150%). */
 export const ROYALTY_CAP_BASIS_POINTS = 15_000;
 
+/**
+ * Maximum cumulative payout on a royalty deal (`150%` of investment principal).
+ *
+ * @param amountRupees - Royalty investment principal in integer rupees.
+ * @returns Cap amount in integer rupees, or `null` on overflow.
+ */
 export function royaltyCapRupees(amountRupees: number): number | null {
   return mulDivRound(amountRupees, ROYALTY_CAP_BASIS_POINTS, 10_000);
 }

@@ -17,7 +17,13 @@ export interface NextSpeaker {
   investorId: InvestorId;
 }
 
-/** Investors who may ask in `round`: not yet asked this round and under the per-investor limit. */
+/**
+ * Returns the investors eligible to ask a question in the given round:
+ * those who have not yet asked in `round` and remain below {@link MAX_QUESTIONS_PER_INVESTOR}.
+ *
+ * @param turns - Ordered turns already recorded in the session.
+ * @param round - Target round number (`1`, `2`, or `3`).
+ */
 export function eligibleInvestors(turns: readonly AskedTurn[], round: number): InvestorId[] {
   const askedThisRound = new Set(turns.filter((t) => t.round === round).map((t) => t.investorId));
   return INVESTOR_IDS.filter(
@@ -27,9 +33,13 @@ export function eligibleInvestors(turns: readonly AskedTurn[], round: number): I
 }
 
 /**
- * Decides who asks next and in which round — purely from the server's rules.
- * Rounds only move forward; an investor is chosen at random WITHOUT replacement within a round.
- * Returns null when the pitch is over (all rounds done or the total question limit reached).
+ * Decides who asks next and in which round — purely from server-enforced rules.
+ *
+ * Rounds only move forward; an investor is chosen at random without replacement within a round.
+ * Returns `null` when the pitch is complete (all round quotas met or {@link MAX_TOTAL_QUESTIONS} reached).
+ *
+ * @param turns - Existing session turns.
+ * @param random - PRNG callback returning `[0, 1)` (injectable for deterministic tests).
  */
 export function planNextSpeaker(
   turns: readonly AskedTurn[],
