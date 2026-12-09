@@ -4,6 +4,7 @@ import { ButtonLink } from '../components/ButtonLink';
 import { AppShell } from '../components/layout/AppShell';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { StartPitchCard } from '../features/pitch/StartPitchCard';
 import { StartupDetails } from '../features/startups/StartupDetails';
 import { StartupLoadState } from '../features/startups/StartupLoadState';
 import { deleteStartup } from '../features/startups/startupApi';
@@ -77,6 +78,8 @@ function StartupView({ startup }: { startup: Startup }) {
         <Stat label="Valuation" value={formatRupees(startup.proposedValuationRupees)} />
         <Stat label="Equity offered" value={formatBasisPoints(startup.derived.impliedEquityBasisPoints)} />
       </section>
+
+      <StartPitchCard startupId={startup.id} profileComplete={startup.profileStatus === 'COMPLETE'} />
 
       <StartupDetails values={startup} />
 

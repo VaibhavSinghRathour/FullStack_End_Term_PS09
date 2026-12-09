@@ -12,7 +12,13 @@ export function testConfig(overrides: Partial<AppConfig['rateLimit']> = {}): App
       jwtExpiresInSeconds: 60 * 60,
       bcryptRounds: 4, // fast hashing for tests; production uses 12
     },
-    rateLimit: { authWindowMs: 60_000, authMaxRequests: 1000, deckUploadsPerHour: 1000, ...overrides },
+    rateLimit: {
+      authWindowMs: 60_000,
+      authMaxRequests: 1000,
+      deckUploadsPerHour: 1000,
+      pitchAiActionsPerHour: 1000,
+      ...overrides,
+    },
     // Tests never use a real key; AI calls go through an injected fake client.
     ai: { apiKey: null, model: 'fake-model', timeoutMs: 5_000 },
   };

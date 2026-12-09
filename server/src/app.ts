@@ -10,10 +10,11 @@ import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { createPitchDeckRouter } from './routes/pitchDecks.js';
+import { createPitchSessionRouter } from './routes/pitchSessions.js';
 import { createStartupRouter } from './routes/startups.js';
 
 export interface AppDependencies {
-  /** AI client for deck extraction; null when no Gemini key is configured. Tests inject a fake. */
+  /** AI client for deck extraction and investors; null when no Gemini key is configured. Tests inject a fake. */
   llm?: LlmClient | null;
 }
 
@@ -32,6 +33,7 @@ export function createApp(config: AppConfig, deps: AppDependencies = {}): Expres
   app.use('/api/admin', createAdminRouter(config));
   app.use('/api/startups', createStartupRouter(config));
   app.use('/api/pitch-decks', createPitchDeckRouter(config, deps.llm ?? null));
+  app.use('/api/pitch-sessions', createPitchSessionRouter(config, deps.llm ?? null));
 
   app.use(notFound);
   app.use(errorHandler);

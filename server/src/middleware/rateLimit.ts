@@ -38,3 +38,22 @@ export function deckUploadRateLimiter(perHour: number): RequestHandler {
     },
   });
 }
+
+/** Limits AI-backed pitch actions (questions + answers) per logged-in founder. Run after `authenticate`. */
+export function pitchAiRateLimiter(perHour: number): RequestHandler {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: perHour,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => `pitch:${req.authUser?.id ?? 'unknown'}`,
+    handler: (_req, res) => {
+      sendFailure(
+        res,
+        429,
+        'TOO_MANY_REQUESTS',
+        'You are pitching very fast. Please wait a little and try again.',
+      );
+    },
+  });
+}

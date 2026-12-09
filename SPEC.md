@@ -60,9 +60,9 @@ weights, private evaluations and strategy are **server-only**.
 4. Enter details manually **or** upload a PDF deck (≤ 15 MB, ≤ 100 pages) _(Phase 3 ✅)_
 5. PDF → text extraction → Gemini structured draft _(Phase 3 ✅)_
 6. Founder reviews, edits and explicitly confirms the profile; only then is it saved _(Phase 3 ✅)_
-7. Meet the five investors _(Phase 4/6)_
-8. Pitch session: 3 rounds, one investor speaking at a time _(Phase 4)_
-9. Private evaluations after each answer _(Phase 4)_
+7. Meet the five investors _(Phase 4 ✅)_
+8. Pitch session: 3 rounds, one investor speaking at a time _(Phase 4 ✅)_
+9. Private evaluations after each answer _(Phase 4 ✅)_
 10. Offers, counteroffers, withdrawals, joint offers _(Phase 5)_
 11. Final deal outcome and session summary _(Phase 6)_
 
@@ -114,6 +114,26 @@ Rules (server-enforced, configurable):
 - Exactly one active question at a time; founder must answer before the next question is generated.
 - UI shows current round and `questionsAsked / maxTotalQuestions`.
 
+### 5.1 Implementation (Phase 4 ✅)
+
+- Round quotas are **4 / 3 / 3** (sum = 10). Because an investor asks at most once per round, nobody can exceed 3.
+- `server/src/pitch/investorSelection.ts` (pure): it picks the round and the speaker, and rounds only move forward.
+  Gemini never controls progression or money.
+- `PitchSession` (MongoDB): founder, startup, a frozen profile snapshot, status `IN_PROGRESS` or `COMPLETED`,
+  and the turns (question, answer, private evaluation). Each turn also has private per-investor interest,
+  a `version` counter and token usage.
+  - A unique partial index allows one unfinished session per startup, so starting again resumes it.
+  - Every state change is a conditional update on `version`. A race returns **409 `SESSION_CONFLICT`**.
+- Gemini calls (each validated with Zod, with one retry):
+  - The **question** call returns `{question, topic}`.
+  - The **private evaluation** call returns `{score 1-10, strengths, concerns, interestChange -2..2, note}`.
+  - Each call carries one persona. Founder-written text is wrapped in random-token delimiters as untrusted data.
+- A failed evaluation doesn't block the pitch: the answer is saved and marked `FAILED`. A failed question
+  leaves the state unchanged and returns `AI_RATE_LIMITED` (429), `AI_TIMEOUT` (504), `AI_ERROR` (502) or
+  `AI_UNAVAILABLE` (503).
+- `server/src/lib/publicPitch.ts` is the only serializer. It never includes evaluations, interest, the
+  snapshot or usage.
+
 ## 6. Deals _(Phase 5)_
 
 Supported structures: equity, debt, royalty, mixed, counteroffers, withdrawal, joint offers.
@@ -122,7 +142,7 @@ Supported structures: equity, debt, royalty, mixed, counteroffers, withdrawal, j
 - `server/src/services/dealMath.ts` is the single source of truth for every financial number.
 - Offer and budget state changes are atomic (conditional Mongo updates); conflicting updates return **409**.
 
-## 7. AI architecture _(Phase 3–5)_
+## 7. AI architecture _(Phase 3–4 ✅, 5 planned)_
 
 - Gemini is called **only** from the backend; the key never leaves the server.
 - One persona per call; each investor has its own prompt configuration.
@@ -147,21 +167,27 @@ Error:
 
 ## 9. API routes
 
-| Method | Path                   | Auth      | Status     | Description                                        |
-| ------ | ---------------------- | --------- | ---------- | -------------------------------------------------- |
-| GET    | `/api/health`          | none      | ✅ Phase 1 | `status` ok/degraded + `database` connection state |
-| POST   | `/api/auth/register`   | none      | ✅ Phase 2 | Create FOUNDER account, start session (201)        |
-| POST   | `/api/auth/login`      | none      | ✅ Phase 2 | Start session (200)                                |
-| GET    | `/api/auth/me`         | logged in | ✅ Phase 2 | Current user                                       |
-| POST   | `/api/auth/logout`     | none      | ✅ Phase 2 | Clear cookie, revoke sessions (idempotent)         |
-| GET    | `/api/admin/users`     | ADMIN     | ✅ Phase 2 | Paginated user list                                |
-| POST   | `/api/startups`        | FOUNDER   | ✅ Phase 3 | Save a reviewed profile (`confirmed: true`) → 201  |
-| GET    | `/api/startups/me`     | FOUNDER   | ✅ Phase 3 | Own startups, newest first                         |
-| GET    | `/api/startups/:id`    | FOUNDER   | ✅ Phase 3 | Own startup (404 if not yours)                     |
-| PATCH  | `/api/startups/:id`    | FOUNDER   | ✅ Phase 3 | Partial update (409 on concurrent edit)            |
-| DELETE | `/api/startups/:id`    | FOUNDER   | ✅ Phase 3 | Delete own startup                                 |
-| POST   | `/api/pitch-decks`     | FOUNDER   | ✅ Phase 3 | Multipart `deck` PDF → extraction draft (201)      |
-| GET    | `/api/pitch-decks/:id` | FOUNDER   | ✅ Phase 3 | Own extraction draft (404 if not yours)            |
+| Method | Path                                    | Auth      | Status     | Description                                        |
+| ------ | --------------------------------------- | --------- | ---------- | -------------------------------------------------- |
+| GET    | `/api/health`                           | none      | ✅ Phase 1 | `status` ok/degraded + `database` connection state |
+| POST   | `/api/auth/register`                    | none      | ✅ Phase 2 | Create FOUNDER account, start session (201)        |
+| POST   | `/api/auth/login`                       | none      | ✅ Phase 2 | Start session (200)                                |
+| GET    | `/api/auth/me`                          | logged in | ✅ Phase 2 | Current user                                       |
+| POST   | `/api/auth/logout`                      | none      | ✅ Phase 2 | Clear cookie, revoke sessions (idempotent)         |
+| GET    | `/api/admin/users`                      | ADMIN     | ✅ Phase 2 | Paginated user list                                |
+| POST   | `/api/startups`                         | FOUNDER   | ✅ Phase 3 | Save a reviewed profile (`confirmed: true`) → 201  |
+| GET    | `/api/startups/me`                      | FOUNDER   | ✅ Phase 3 | Own startups, newest first                         |
+| GET    | `/api/startups/:id`                     | FOUNDER   | ✅ Phase 3 | Own startup (404 if not yours)                     |
+| PATCH  | `/api/startups/:id`                     | FOUNDER   | ✅ Phase 3 | Partial update (409 on concurrent edit)            |
+| DELETE | `/api/startups/:id`                     | FOUNDER   | ✅ Phase 3 | Delete own startup                                 |
+| POST   | `/api/pitch-decks`                      | FOUNDER   | ✅ Phase 3 | Multipart `deck` PDF → extraction draft (201)      |
+| GET    | `/api/pitch-decks/:id`                  | FOUNDER   | ✅ Phase 3 | Own extraction draft (404 if not yours)            |
+| POST   | `/api/pitch-sessions`                   | FOUNDER   | ✅ Phase 4 | Start (201) or resume (200) a pitch                |
+| GET    | `/api/pitch-sessions`                   | FOUNDER   | ✅ Phase 4 | Own sessions (`?startupId=` filter)                |
+| GET    | `/api/pitch-sessions/:id`               | FOUNDER   | ✅ Phase 4 | Public session state + transcript                  |
+| POST   | `/api/pitch-sessions/:id/next-question` | FOUNDER   | ✅ Phase 4 | Server picks investor; AI words question           |
+| POST   | `/api/pitch-sessions/:id/answers`       | FOUNDER   | ✅ Phase 4 | Answer open question; private evaluation           |
+| POST   | `/api/pitch-sessions/:id/complete`      | FOUNDER   | ✅ Phase 4 | End early                                          |
 
 Error codes: `VALIDATION_ERROR` 400 · `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN`,
 `TOKEN_EXPIRED` 401 · `FORBIDDEN`, `ROLE_ASSIGNMENT_FORBIDDEN`, `ACCOUNT_SUSPENDED` 403 · `NOT_FOUND` 404 ·
@@ -172,7 +198,11 @@ Phase 3: `NO_FILE`, `EMPTY_FILE`, `UPLOAD_ERROR` 400 · `STARTUP_NOT_FOUND`, `EX
 `INVALID_PDF_SIGNATURE` 415 · `STARTUP_LIMIT_REACHED`, `PDF_ENCRYPTED`, `PDF_MALFORMED`, `PDF_UNREADABLE`,
 `PDF_TOO_MANY_PAGES`, `PDF_TIMEOUT` 422 · `TOO_MANY_UPLOADS` 429 (10 decks/hour per founder).
 
-Further routes (sessions, offers) will be added and documented per phase.
+Phase 4: `SESSION_NOT_FOUND` 404 · `SESSION_CONFLICT`, `SESSION_COMPLETED`, `NOT_CURRENT_QUESTION` 409 ·
+`PROFILE_INCOMPLETE` 422 · `AI_RATE_LIMITED`, `TOO_MANY_REQUESTS` 429 (120 AI actions/hour per founder) ·
+`AI_ERROR` 502 · `AI_UNAVAILABLE` 503 · `AI_TIMEOUT` 504.
+
+Further routes (offers, negotiation) will be added in Phase 5.
 
 ## 10. Non-functional requirements
 

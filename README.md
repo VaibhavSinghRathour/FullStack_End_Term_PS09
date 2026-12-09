@@ -3,9 +3,10 @@
 An AI-powered startup investment simulation. Founders pitch their startup to five **original fictional**
 investors, who question them one at a time across three rounds and then make, negotiate or withdraw offers.
 
-> **Status: Phase 3: startups and pitch decks.** Founders can register and log in on the website, create
-> a startup by hand or by uploading a PDF pitch deck (AI drafts the profile with Gemini), review and confirm it,
-> then view, edit or delete it. Investor conversations (Phase 4) and negotiation (Phase 5) are not built yet.
+> **Status: Phase 4: AI investor engine (MVP).** Founders create a startup by hand or from a PDF deck,
+> then pitch it in the **pitch room**. Five fictional AI investors (Gemini) take turns asking up to 10
+> questions over three rounds, and privately evaluate every answer. Offers and negotiation (Phase 5) are
+> not built yet.
 
 ## Project structure
 
@@ -85,16 +86,20 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 If either value is missing, malformed or still contains a `<placeholder>`, the server refuses to start and
 prints which variable is wrong (never its value).
 
-### Configure `GEMINI_API_KEY` (optional, enables AI deck extraction)
+### Configure `GEMINI_API_KEY` (needed for the pitch room and AI deck extraction)
 
 1. Go to https://aistudio.google.com/apikey and choose **Create API key**.
 2. Paste it after `GEMINI_API_KEY=` in `.env`. Never put it in client code, commit it, or share it.
 3. Optional: set `GEMINI_MODEL` (default `gemini-2.5-flash`) and `GEMINI_TIMEOUT_MS` (default 60000).
 
 On start the server logs `[ai] Gemini configured (model: …)` or that AI extraction is disabled. The key is
-only used by the server and is never sent to the browser or logged. **Each deck upload makes one or two
-Gemini calls, which use your API quota.** Without a key, PDF uploads still work: the deck is checked
-and attached, and the founder fills in the form manually.
+only used by the server and is never sent to the browser or logged. Every Gemini call uses your API quota:
+
+- A deck upload makes one or two calls.
+- A full pitch makes about 20 (each of the 10 questions plus a private evaluation of each answer).
+
+Without a key, startups and PDF uploads still work (you fill in the form manually), but the pitch room
+can't start.
 
 ## Running locally
 
@@ -138,6 +143,26 @@ In development, Vite forwards every `/api/*` request to the Express server.
 
 If the PDF has no readable text (for example a scanned deck), or AI is unavailable, the page says so and you
 continue with the manual form. The deck stays attached.
+
+### The pitch room
+
+On a startup's page, choose **Enter the pitch room**. The profile must be complete; the page tells you what's
+missing.
+
+1. **Rounds:** Business Understanding (4 questions), Financial Understanding (3), and the Challenge Round (3).
+   That's 10 questions in total.
+2. **Who asks:** the server picks the next investor at random from those who haven't asked yet in the current
+   round, so nobody asks twice in a round and nobody asks more than 3 questions overall. The AI only writes the
+   question, in that investor's voice, using your profile and your earlier answers.
+3. **Answering:** answer in 10–2000 characters. The investor then evaluates your answer **privately**. Scores,
+   notes and investor interest are stored on the server and never sent to the browser.
+4. **Progress:** the top of the room shows the current round, the question count and the five investors, with
+   the one asking highlighted. The full conversation is in a collapsible transcript.
+5. **Leaving:** you can leave at any time; **Resume pitch** brings you back to the open question. **End pitch
+   early** finishes the session.
+
+If Gemini is busy, times out, or the quota runs out, the room shows the reason and a **Try again** button.
+Nothing is lost.
 
 ### PDF rules
 
@@ -228,21 +253,27 @@ All responses use one envelope:
 - Success: `{ "success": true, "data": ..., "message": "..." }`
 - Error: `{ "success": false, "error": { "code", "message", "details" } }`
 
-| Method | Path                   | Access    | Description                                                                               |
-| ------ | ---------------------- | --------- | ----------------------------------------------------------------------------------------- |
-| GET    | `/api/health`          | public    | `status: ok/degraded`, `database: connected/connecting/disconnected`                      |
-| POST   | `/api/auth/register`   | public    | `{ fullName, email, password }` → 201, creates a FOUNDER, sets session cookie             |
-| POST   | `/api/auth/login`      | public    | `{ email, password }` → 200, sets session cookie                                          |
-| GET    | `/api/auth/me`         | logged in | Current user                                                                              |
-| POST   | `/api/auth/logout`     | public    | Clears the cookie and revokes the session server-side                                     |
-| GET    | `/api/admin/users`     | ADMIN     | Paginated user list (`?page=1&limit=25`, max 100)                                         |
-| POST   | `/api/startups`        | FOUNDER   | Save a reviewed profile. Body must include `confirmed: true`; optional `deckExtractionId` |
-| GET    | `/api/startups/me`     | FOUNDER   | Your startups, newest first                                                               |
-| GET    | `/api/startups/:id`    | FOUNDER   | One of your startups (another founder's returns 404)                                      |
-| PATCH  | `/api/startups/:id`    | FOUNDER   | Update some fields (`""` or `null` clears a field)                                        |
-| DELETE | `/api/startups/:id`    | FOUNDER   | Delete one of your startups                                                               |
-| POST   | `/api/pitch-decks`     | FOUNDER   | `multipart/form-data` field `deck` (PDF) → extraction draft (201)                         |
-| GET    | `/api/pitch-decks/:id` | FOUNDER   | One of your extraction drafts                                                             |
+| Method | Path                                    | Access    | Description                                                                               |
+| ------ | --------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                           | public    | `status: ok/degraded`, `database: connected/connecting/disconnected`                      |
+| POST   | `/api/auth/register`                    | public    | `{ fullName, email, password }` → 201, creates a FOUNDER, sets session cookie             |
+| POST   | `/api/auth/login`                       | public    | `{ email, password }` → 200, sets session cookie                                          |
+| GET    | `/api/auth/me`                          | logged in | Current user                                                                              |
+| POST   | `/api/auth/logout`                      | public    | Clears the cookie and revokes the session server-side                                     |
+| GET    | `/api/admin/users`                      | ADMIN     | Paginated user list (`?page=1&limit=25`, max 100)                                         |
+| POST   | `/api/startups`                         | FOUNDER   | Save a reviewed profile. Body must include `confirmed: true`; optional `deckExtractionId` |
+| GET    | `/api/startups/me`                      | FOUNDER   | Your startups, newest first                                                               |
+| GET    | `/api/startups/:id`                     | FOUNDER   | One of your startups (another founder's returns 404)                                      |
+| PATCH  | `/api/startups/:id`                     | FOUNDER   | Update some fields (`""` or `null` clears a field)                                        |
+| DELETE | `/api/startups/:id`                     | FOUNDER   | Delete one of your startups                                                               |
+| POST   | `/api/pitch-decks`                      | FOUNDER   | `multipart/form-data` field `deck` (PDF) → extraction draft (201)                         |
+| GET    | `/api/pitch-decks/:id`                  | FOUNDER   | One of your extraction drafts                                                             |
+| POST   | `/api/pitch-sessions`                   | FOUNDER   | `{ startupId }`. Starts a pitch (201), or resumes the unfinished one (200)                |
+| GET    | `/api/pitch-sessions?startupId=`        | FOUNDER   | Your sessions (summary)                                                                   |
+| GET    | `/api/pitch-sessions/:id`               | FOUNDER   | Session status, open question and transcript                                              |
+| POST   | `/api/pitch-sessions/:id/next-question` | FOUNDER   | Asks the next investor's question (returns the open question if there is one)             |
+| POST   | `/api/pitch-sessions/:id/answers`       | FOUNDER   | `{ turnId, answer }`. Saves the answer and runs the private evaluation                    |
+| POST   | `/api/pitch-sessions/:id/complete`      | FOUNDER   | Ends the pitch early                                                                      |
 
 Common error codes: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` / `INVALID_CREDENTIALS` / `INVALID_TOKEN` /
 `TOKEN_EXPIRED` (401), `FORBIDDEN` / `ROLE_ASSIGNMENT_FORBIDDEN` / `ACCOUNT_SUSPENDED` (403), `EMAIL_TAKEN`
@@ -283,7 +314,7 @@ cannot be touched. The first run downloads a MongoDB binary (~880 MB) into
 
 Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests never use real API quota.
 
-- **Server (177 tests)**:
+- **Server (204 tests)**:
   - Covered from Phase 2: environment, authentication and authorization.
   - Money maths (`dealMath`).
   - Startup model rules.
@@ -312,11 +343,24 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
   - The pitch-deck endpoint:
     - Success, NO_TEXT, AI not configured, rate-limited, timed-out and invalid AI output.
   - Gemini client: HTTP status and timeout mapped to error codes, with no key or URL in messages.
+  - Investor selection:
+    - Round quotas, and no repeat speaker within a round.
+    - Max 3 questions per investor and 10 in total.
+    - Rounds only move forward.
+  - The pitch-session API:
+    - A full 10-question pitch, where every AI call speaks as exactly one persona.
+    - Resume, including concurrent starts.
+    - Answer validation, including wrong or already-answered questions.
+    - Concurrent question requests.
+    - AI quota, timeout and invalid-output handling with retry.
+    - Answers still saved when the evaluation fails.
+    - No private data in responses.
+    - Ownership (404), and the role check.
     - Owner-only reads.
     - Single-use claims, including a concurrent race.
     - Upload rate limit.
     - No raw text or prompts in responses.
-- **Client (27 tests)**:
+- **Client (31 tests)**:
   - Landing page and API status.
   - Routing and route guards.
   - Login validation.
@@ -324,6 +368,11 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
   - Payload conversion, and pre-filling from a draft.
   - Deck file checks.
   - Rupee and percentage formatting.
+  - The pitch room:
+    - The active investor is highlighted.
+    - Answer validation and submission.
+    - AI error with retry.
+    - Resume and not-found.
   - The new-startup flow, both manual and from a deck:
     - Source badges.
     - Confirmation required before saving.
@@ -332,7 +381,9 @@ Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests neve
 
 ## Known limitations
 
-- No pitch sessions, investor conversations or deals yet (Phases 4 and 5).
+- No offers, negotiation or deals yet (Phase 5). The private evaluations are collected but not used yet.
+- Pitch quality depends on Gemini. Questions are checked for format and length, not for how good they are.
+- AI usage is counted in tokens per session. It isn't converted to a cost in paise yet.
 - **Scanned (image-only) decks aren't read.** There's no OCR, so the founder fills in the form manually.
 - Text that pdf.js can't place on the page, and anything shown only as images or charts, is not extracted.
 - AI drafts can still be wrong. The founder must review every field. Money is only pre-filled when the deck
