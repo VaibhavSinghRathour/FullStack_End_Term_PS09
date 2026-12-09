@@ -13,6 +13,14 @@ export interface AppConfig {
   rateLimit: {
     authWindowMs: number;
     authMaxRequests: number;
+    /** Pitch-deck uploads per founder per hour (protects Gemini quota). */
+    deckUploadsPerHour: number;
+  };
+  ai: {
+    /** Null when GEMINI_API_KEY is not configured. Never sent to clients or logged. */
+    apiKey: string | null;
+    model: string;
+    timeoutMs: number;
   };
 }
 
@@ -30,6 +38,12 @@ export function buildAppConfig(env: Env): AppConfig {
     rateLimit: {
       authWindowMs: 15 * 60 * 1000,
       authMaxRequests: 20,
+      deckUploadsPerHour: 10,
+    },
+    ai: {
+      apiKey: env.GEMINI_API_KEY ?? null,
+      model: env.GEMINI_MODEL,
+      timeoutMs: env.GEMINI_TIMEOUT_MS,
     },
   };
 }

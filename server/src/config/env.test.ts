@@ -14,8 +14,21 @@ describe('parseEnv', () => {
       PORT: 4000,
       CLIENT_ORIGIN: 'http://localhost:5173',
       JWT_EXPIRES_IN: '7d',
+      GEMINI_MODEL: 'gemini-2.5-flash',
+      GEMINI_TIMEOUT_MS: 60_000,
       ...VALID,
     });
+  });
+
+  it('treats GEMINI_API_KEY as optional but validates it when present, without echoing it', () => {
+    expect(parseEnv(VALID).GEMINI_API_KEY).toBeUndefined();
+    expect(parseEnv({ ...VALID, GEMINI_API_KEY: '' }).GEMINI_API_KEY).toBeUndefined();
+    expect(() => parseEnv({ ...VALID, GEMINI_API_KEY: 'short-key' })).toThrow(/GEMINI_API_KEY/);
+    expect(() => parseEnv({ ...VALID, GEMINI_API_KEY: '<your-gemini-key-goes-here>' })).toThrow(
+      /placeholder/,
+    );
+    expect(() => parseEnv({ ...VALID, GEMINI_API_KEY: 'short-key' })).not.toThrow(/short-key/);
+    expect(() => parseEnv({ ...VALID, GEMINI_MODEL: 'gemini; rm -rf /' })).toThrow(/GEMINI_MODEL/);
   });
 
   it('coerces PORT from a string', () => {

@@ -1,3 +1,4 @@
+import { createGeminiClient } from './ai/geminiClient.js';
 import { createApp } from './app.js';
 import { buildAppConfig } from './config/appConfig.js';
 import { loadEnv, type Env } from './config/env.js';
@@ -13,7 +14,17 @@ try {
   process.exit(1);
 }
 
-const app = createApp(buildAppConfig(env));
+const config = buildAppConfig(env);
+const llm = config.ai.apiKey
+  ? createGeminiClient({ apiKey: config.ai.apiKey, model: config.ai.model, timeoutMs: config.ai.timeoutMs })
+  : null;
+console.info(
+  llm
+    ? `[ai] Gemini configured (model: ${config.ai.model})`
+    : '[ai] GEMINI_API_KEY not set — pitch-deck text extraction works, AI drafting is disabled',
+);
+
+const app = createApp(config, { llm });
 let shuttingDown = false;
 
 const server = app.listen(env.PORT, () => {

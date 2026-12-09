@@ -3,10 +3,9 @@
 An AI-powered startup investment simulation. Founders pitch their startup to five **original fictional**
 investors, who question them one at a time across three rounds and then make, negotiate or withdraw offers.
 
-> **Status: Phase 2 — database & authentication.** The landing page, API health check, MongoDB connection,
-> registration/login (JWT in an httpOnly cookie) and role-based authorization work. Startups, the pitch
-> engine (Gemini) and negotiation are not built yet. Login/register **pages** in the website come later —
-> for now, use the API directly (see [Register and log in locally](#register-and-log-in-locally)).
+> **Status: Phase 3: startups and pitch decks.** Founders can register and log in on the website, create
+> a startup by hand or by uploading a PDF pitch deck (AI drafts the profile with Gemini), review and confirm it,
+> then view, edit or delete it. Investor conversations (Phase 4) and negotiation (Phase 5) are not built yet.
 
 ## Project structure
 
@@ -16,9 +15,11 @@ Shark-Tank-Arena/
 │   └── src/
 │       ├── components/        Small single-purpose UI pieces
 │       ├── data/              Public investor and round display data (no secrets)
+│       ├── features/auth/     Auth context/provider, route guard, login/register form schemas
+│       ├── features/startups/ Startup API client, form schema, form, deck upload, confirm, details
 │       ├── hooks/             React hooks (e.g. API health check)
-│       ├── lib/api.ts         Axios client + Zod-validated responses
-│       ├── pages/             Route-level screens
+│       ├── lib/               Axios client + Zod-validated responses, API errors, display formatting
+│       ├── pages/             Route-level screens (landing, login, register, dashboard, startup pages)
 │       └── index.css          Design tokens (Tailwind @theme) — see DESIGN.md §10
 ├── server/                    Express + TypeScript (the API)
 │   └── src/
@@ -26,11 +27,15 @@ Shark-Tank-Arena/
 │       ├── index.ts           Starts HTTP server + connects to MongoDB (with retry)
 │       ├── config/            env.ts (Zod-validated env), appConfig.ts, duration.ts
 │       ├── db/connection.ts   Mongoose connection, status, index creation
-│       ├── models/User.ts     User model (FOUNDER / HOST / ADMIN)
+│       ├── models/            User, Startup, PitchDeckExtraction (24 h TTL drafts)
 │       ├── auth/              Passwords (bcrypt), JWT, cookies, schemas, auth + role services
-│       ├── middleware/        authenticate, requireRole, requireDatabase, rate limit, errors, 404
-│       ├── routes/            health, auth, admin
-│       ├── lib/               API envelope, ApiError, validation, public user serializer, redaction
+│       ├── startups/          Field limits, Zod schemas, profile status, ownership-checked service
+│       ├── pdf/               Secure in-memory upload (multer) and pdf.js text extraction
+│       ├── ai/                Gemini client, extraction prompt, Zod schema, server-side verification
+│       ├── services/dealMath.ts  The single source of truth for money maths
+│       ├── middleware/        authenticate, requireRole, requireDatabase, rate limits, errors, 404
+│       ├── routes/            health, auth, admin, startups, pitch-decks
+│       ├── lib/               API envelope, ApiError, validation, public serializers, redaction
 │       ├── scripts/           setUserRole.ts — CLI to create admins/hosts
 │       └── test/              Test helpers (in-memory MongoDB, fake config)
 ├── DESIGN.md  SPEC.md  PROMPTS.md  rules.md
@@ -80,6 +85,17 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 If either value is missing, malformed or still contains a `<placeholder>`, the server refuses to start and
 prints which variable is wrong (never its value).
 
+### Configure `GEMINI_API_KEY` (optional, enables AI deck extraction)
+
+1. Go to https://aistudio.google.com/apikey and choose **Create API key**.
+2. Paste it after `GEMINI_API_KEY=` in `.env`. Never put it in client code, commit it, or share it.
+3. Optional: set `GEMINI_MODEL` (default `gemini-2.5-flash`) and `GEMINI_TIMEOUT_MS` (default 60000).
+
+On start the server logs `[ai] Gemini configured (model: …)` or that AI extraction is disabled. The key is
+only used by the server and is never sent to the browser or logged. **Each deck upload makes one or two
+Gemini calls, which use your API quota.** Without a key, PDF uploads still work: the deck is checked
+and attached, and the founder fills in the form manually.
+
 ## Running locally
 
 Open **two terminals** in the project root:
@@ -100,6 +116,42 @@ Open http://localhost:5173. The footer badge shows:
 - **API offline** — the website cannot reach the API
 
 In development, Vite forwards every `/api/*` request to the Express server.
+
+## Using the website
+
+1. **Register** at `/register` (or **Log in**). You land on your **Dashboard**.
+2. **New startup**, then pick one of two routes:
+   - **Upload a pitch deck**: choose a text-based PDF (max 15 MB and 100 pages). You'll see upload progress,
+     then "Reading your deck…" while the server extracts the text and Gemini drafts a profile.
+   - **Fill in manually**: an empty form.
+3. **Review the draft.** Every field can be edited. With a deck, each field shows where its value came from:
+   - **Found in deck p.N**: the server confirmed the quoted evidence is in your deck.
+   - **Inferred, please check**: the AI guessed it, or its quote couldn't be verified.
+   - **Not in deck**: nothing was found, so fill it in yourself if you can.
+
+   Warnings (for example "revenue was in USD and was not converted") are listed above the form.
+
+4. **Confirm.** A summary shows everything, with the details investors need highlighted if they're missing.
+   Nothing is saved until you tick _"I've reviewed this profile"_ and press **Save startup**.
+5. On the **profile page** you see the ask, the valuation and the implied equity (worked out by the server), the
+   profile status, and the deck source. You can **edit** or **delete** the startup from there.
+
+If the PDF has no readable text (for example a scanned deck), or AI is unavailable, the page says so and you
+continue with the manual form. The deck stays attached.
+
+### PDF rules
+
+- `.pdf` file with type `application/pdf` that starts with the `%PDF-` signature, **max 15 MB**,
+  **max 100 pages**.
+- Encrypted (password-protected), malformed and oversized PDFs are rejected with a clear message.
+- Only the first 60,000 characters of text are read. Longer decks are flagged as truncated.
+- **Nothing is stored on disk.** The upload is processed in memory. Only metadata (file name, size and page
+  count) and the structured draft are kept. Unused drafts expire after 24 hours.
+- Deck text is treated as **untrusted**. It's fenced off in the prompt with a random marker, and the model is
+  told to ignore any instructions in it. Whatever the model returns is validated with Zod and re-checked by
+  the server: money is only accepted if it's quoted from the deck in rupees, and the conversion is done by
+  `dealMath.ts`.
+- Up to 10 deck uploads per founder per hour.
 
 ## Register and log in locally
 
@@ -157,16 +209,17 @@ so they log in again with the new role. After building, the equivalent is
 
 All variables live in a single `.env` at the project root (git-ignored). See `.env.example`.
 
-| Variable         | Required | Purpose                                                      |
-| ---------------- | -------- | ------------------------------------------------------------ |
-| `NODE_ENV`       | no       | `development` (default), `test` or `production`              |
-| `PORT`           | no       | API port (default 4000)                                      |
-| `CLIENT_ORIGIN`  | no       | Website origin allowed by CORS (default `localhost:5173`)    |
-| `MONGODB_URI`    | **yes**  | MongoDB connection string                                    |
-| `JWT_SECRET`     | **yes**  | ≥ 32-character random secret for signing login tokens        |
-| `JWT_EXPIRES_IN` | no       | Session lifetime, e.g. `12h`, `7d` (default `7d`, max `30d`) |
-| `GEMINI_API_KEY` | Phase 3  | Google Gemini key — **server only** (not used yet)           |
-| `GEMINI_MODEL`   | Phase 3  | Gemini model id (not used yet)                               |
+| Variable            | Required | Purpose                                                               |
+| ------------------- | -------- | --------------------------------------------------------------------- |
+| `NODE_ENV`          | no       | `development` (default), `test` or `production`                       |
+| `PORT`              | no       | API port (default 4000)                                               |
+| `CLIENT_ORIGIN`     | no       | Website origin allowed by CORS (default `localhost:5173`)             |
+| `MONGODB_URI`       | **yes**  | MongoDB connection string                                             |
+| `JWT_SECRET`        | **yes**  | ≥ 32-character random secret for signing login tokens                 |
+| `JWT_EXPIRES_IN`    | no       | Session lifetime, e.g. `12h`, `7d` (default `7d`, max `30d`)          |
+| `GEMINI_API_KEY`    | no       | Google Gemini key, **server only**. Empty means AI extraction is off. |
+| `GEMINI_MODEL`      | no       | Gemini model id (default `gemini-2.5-flash`)                          |
+| `GEMINI_TIMEOUT_MS` | no       | Per-call timeout in ms (5000–180000, default 60000)                   |
 
 ## API
 
@@ -175,20 +228,32 @@ All responses use one envelope:
 - Success: `{ "success": true, "data": ..., "message": "..." }`
 - Error: `{ "success": false, "error": { "code", "message", "details" } }`
 
-| Method | Path                 | Access    | Description                                                                   |
-| ------ | -------------------- | --------- | ----------------------------------------------------------------------------- |
-| GET    | `/api/health`        | public    | `status: ok/degraded`, `database: connected/connecting/disconnected`          |
-| POST   | `/api/auth/register` | public    | `{ fullName, email, password }` → 201, creates a FOUNDER, sets session cookie |
-| POST   | `/api/auth/login`    | public    | `{ email, password }` → 200, sets session cookie                              |
-| GET    | `/api/auth/me`       | logged in | Current user                                                                  |
-| POST   | `/api/auth/logout`   | public    | Clears the cookie and revokes the session server-side                         |
-| GET    | `/api/admin/users`   | ADMIN     | Paginated user list (`?page=1&limit=25`, max 100)                             |
+| Method | Path                   | Access    | Description                                                                               |
+| ------ | ---------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| GET    | `/api/health`          | public    | `status: ok/degraded`, `database: connected/connecting/disconnected`                      |
+| POST   | `/api/auth/register`   | public    | `{ fullName, email, password }` → 201, creates a FOUNDER, sets session cookie             |
+| POST   | `/api/auth/login`      | public    | `{ email, password }` → 200, sets session cookie                                          |
+| GET    | `/api/auth/me`         | logged in | Current user                                                                              |
+| POST   | `/api/auth/logout`     | public    | Clears the cookie and revokes the session server-side                                     |
+| GET    | `/api/admin/users`     | ADMIN     | Paginated user list (`?page=1&limit=25`, max 100)                                         |
+| POST   | `/api/startups`        | FOUNDER   | Save a reviewed profile. Body must include `confirmed: true`; optional `deckExtractionId` |
+| GET    | `/api/startups/me`     | FOUNDER   | Your startups, newest first                                                               |
+| GET    | `/api/startups/:id`    | FOUNDER   | One of your startups (another founder's returns 404)                                      |
+| PATCH  | `/api/startups/:id`    | FOUNDER   | Update some fields (`""` or `null` clears a field)                                        |
+| DELETE | `/api/startups/:id`    | FOUNDER   | Delete one of your startups                                                               |
+| POST   | `/api/pitch-decks`     | FOUNDER   | `multipart/form-data` field `deck` (PDF) → extraction draft (201)                         |
+| GET    | `/api/pitch-decks/:id` | FOUNDER   | One of your extraction drafts                                                             |
 
 Common error codes: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` / `INVALID_CREDENTIALS` / `INVALID_TOKEN` /
 `TOKEN_EXPIRED` (401), `FORBIDDEN` / `ROLE_ASSIGNMENT_FORBIDDEN` / `ACCOUNT_SUSPENDED` (403), `EMAIL_TAKEN`
-(409), `TOO_MANY_REQUESTS` (429), `DATABASE_UNAVAILABLE` (503).
+(409), `TOO_MANY_REQUESTS` (429), `DATABASE_UNAVAILABLE` (503). Startup and deck error codes are listed in
+[SPEC.md §9](SPEC.md#9-api-routes).
 
-## Security model (Phase 2)
+Money fields are **integer rupees**: `currentRevenueRupees` (annual), `monthlyExpensesRupees`,
+`fundingRequirementRupees` and `proposedValuationRupees` (post-money). Responses include
+`derived.impliedEquityBasisPoints`, computed by `dealMath.ts` (1000 means 10.00%).
+
+## Security model
 
 - Passwords are hashed with **bcrypt** (cost 12, via `bcryptjs`); plaintext is never stored or logged.
 - Users are serialized only through `server/src/lib/publicUser.ts` — no password hash or token version
@@ -200,6 +265,10 @@ Common error codes: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` / `INVALID_CREDE
 - Login failures return the same message for "wrong password" and "unknown email", with equalized timing.
 - Register/login are rate-limited (20 requests per 15 minutes per IP).
 - Connection strings and credentials are redacted from all database error messages.
+- **Data ownership**: every startup and deck draft query is filtered by the logged-in founder. Another
+  founder's ids return 404, so nobody can tell whether a resource exists. Bodies are validated with
+  `strictObject`, so fields such as `founder`, `profileStatus` or `pitchDeck` can't be set by the client.
+- The Gemini key stays on the server. The browser never receives raw deck text, prompts or token usage.
 
 ## Testing
 
@@ -212,22 +281,69 @@ read `.env`, and the connection module refuses any non-local database while test
 cannot be touched. The first run downloads a MongoDB binary (~880 MB) into
 `server/node_modules/.cache/mongodb-binaries` (configured in `server/package.json`).
 
-- **Server (87 tests)**: environment validation, duration parsing, secret redaction, DB connection
-  failure/success/test-guard, User model validation and indexes, password hashing, JWT (expiry, forgery,
-  tampering, `alg: none`), register/login/me/logout flows, duplicate emails (incl. concurrent), role
-  self-assignment attempts, suspended accounts, rate limiting, role-based authorization matrix, admin route,
-  first-admin CLI logic, and a check that nothing secret is logged.
-- **Client (7 tests)**: landing page and investors, API health loading/online/degraded/offline states,
-  routing, Zod validation of the health response.
+Gemini is **mocked** in every test (`server/src/test/fakeLlm.ts`), so tests never use real API quota.
+
+- **Server (177 tests)**:
+  - Covered from Phase 2: environment, authentication and authorization.
+  - Money maths (`dealMath`).
+  - Startup model rules.
+  - Startup CRUD:
+    - `confirmed: true` is required.
+    - Funding can't exceed the valuation.
+    - Per-founder limit.
+    - Partial updates, including clearing fields.
+    - Concurrent-edit 409.
+    - Cross-founder 404s.
+    - Non-founder 403s.
+    - Server-controlled fields are rejected.
+  - PDF upload checks: type, signature, size and file name sanitising.
+  - pdf.js extraction from real generated PDFs:
+    - Multi-page decks.
+    - Empty or scanned decks.
+    - Encrypted, malformed and too-many-pages PDFs.
+    - Truncation.
+  - The extraction prompt: boundary nonce and neutralising fake markers.
+  - Draft verification:
+    - Unverifiable evidence is downgraded.
+    - Non-INR money is dropped with a warning.
+    - Unit conversion goes through dealMath.
+    - Invalid page numbers are removed.
+    - Retry, then failure.
+  - The pitch-deck endpoint:
+    - Success, NO_TEXT, AI not configured, rate-limited, timed-out and invalid AI output.
+  - Gemini client: HTTP status and timeout mapped to error codes, with no key or URL in messages.
+    - Owner-only reads.
+    - Single-use claims, including a concurrent race.
+    - Upload rate limit.
+    - No raw text or prompts in responses.
+- **Client (27 tests)**:
+  - Landing page and API status.
+  - Routing and route guards.
+  - Login validation.
+  - Startup form schema: money digits, funding vs valuation, length limits.
+  - Payload conversion, and pre-filling from a draft.
+  - Deck file checks.
+  - Rupee and percentage formatting.
+  - The new-startup flow, both manual and from a deck:
+    - Source badges.
+    - Confirmation required before saving.
+    - The extraction id is sent.
+    - No-text fallback and upload errors.
 
 ## Known limitations
 
-- No website login/register pages yet — authentication is API-only in this phase.
-- No startups, Gemini integration or pitch sessions yet.
+- No pitch sessions, investor conversations or deals yet (Phases 4 and 5).
+- **Scanned (image-only) decks aren't read.** There's no OCR, so the founder fills in the form manually.
+- Text that pdf.js can't place on the page, and anything shown only as images or charts, is not extracted.
+- AI drafts can still be wrong. The founder must review every field. Money is only pre-filled when the deck
+  states it in rupees. Other currencies are reported as warnings and not converted.
+- Concurrent-edit detection covers writes that overlap on the server. Two browser tabs saving one after the
+  other means the last save wins, with no "someone else edited this" prompt.
+- Deck metadata (file name, size and pages) is kept. The PDF itself is not, so it can't be downloaded later.
 - Logout signs the user out on **all** devices (simple, safe revocation via `tokenVersion`).
 - The rate limiter stores counts in memory (per server process) and uses the direct client IP. If deployed
   behind a reverse proxy, Express `trust proxy` must be configured.
-- Framer Motion, React Hook Form and Recharts are planned but not installed until the phase that uses them.
+- Framer Motion and Recharts are planned but won't be installed until the phase that uses them.
 - npm reports that install scripts for esbuild and mongodb-memory-server were not approved (npm
   `allowScripts`). Everything works without them.
 

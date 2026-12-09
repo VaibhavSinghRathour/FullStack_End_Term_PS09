@@ -42,6 +42,18 @@ const envSchema = z.object({
       'JWT_EXPIRES_IN must be 30 days or less',
     )
     .default('7d'),
+
+  // Optional: without a key, PDF text extraction still works but the AI step is skipped.
+  GEMINI_API_KEY: z
+    .string()
+    .min(20, 'GEMINI_API_KEY looks too short')
+    .refine((key) => !/\s|<|>/.test(key), 'GEMINI_API_KEY contains spaces or a <placeholder>')
+    .optional(),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i, 'GEMINI_MODEL must be a model id such as gemini-2.5-flash')
+    .default('gemini-2.5-flash'),
+  GEMINI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

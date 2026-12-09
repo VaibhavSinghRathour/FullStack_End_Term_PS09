@@ -19,3 +19,22 @@ export function authRateLimiter(windowMs: number, limit: number): RequestHandler
     },
   });
 }
+
+/** Limits pitch-deck uploads per logged-in founder (protects Gemini quota). Run after `authenticate`. */
+export function deckUploadRateLimiter(perHour: number): RequestHandler {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: perHour,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => `user:${req.authUser?.id ?? 'unknown'}`,
+    handler: (_req, res) => {
+      sendFailure(
+        res,
+        429,
+        'TOO_MANY_UPLOADS',
+        'You have uploaded several decks recently. Please wait before uploading another.',
+      );
+    },
+  });
+}
